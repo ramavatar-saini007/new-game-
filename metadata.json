@@ -1,0 +1,5 @@
+{
+  "name": "Fusion Web Runtime",
+  "description": "Browser-based Clickteam Fusion 2.5 runtime engine featuring 32-direction movements, condition-action events, global values, playable demo frames, and a real .ccn binary header inspector.",
+  "requestFramePermissions": []
+}
