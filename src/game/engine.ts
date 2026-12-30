@@ -1,5 +1,5 @@
 import { retroAudio } from './audio';
-import { GRID_COLS, GRID_ROWS, LEVELS, TAUNTS_HI, TILE_SIZE } from './levels';
+import { GRID_COLS, GRID_ROWS, LEVELS, TAUNTS_EN, TILE_SIZE, WORLD_THEMES } from './levels';
 import { getCharacterById, type CharacterDef } from './store';
 import type {
   GamePhase,
@@ -9,6 +9,7 @@ import type {
   PlayerState,
   TrapDef,
   TrapRuntime,
+  WorldTheme,
 } from './types';
 
 const LOGICAL_W = GRID_COLS * TILE_SIZE; // 640
@@ -22,13 +23,11 @@ const AIR_ACCEL = 1500;
 const AIR_DRAG = 500;
 const GRAVITY = 1520;
 const JUMP_VEL = -520;
-const TIER_JUMP_VELS = [-520, -480, -440];
-const TIER_PARTICLE_COLORS = ['#d6c7a9', '#fbbf24', '#38bdf8'];
-const MAX_JUMPS = 3;
+const MAX_JUMPS = 1;
 const COYOTE_TIME = 0.095;
 const JUMP_BUFFER = 0.115;
 
-const STORAGE_KEY_BEST = 'pixel_bait_best_deaths_v1';
+const STORAGE_KEY_BEST = 'bewafa_floor_best_deaths_v1';
 
 interface SolidBox {
   x: number;
@@ -64,10 +63,15 @@ export class RageBaitEngine {
   public deaths = 0;
   public levelDeaths = 0;
   public elapsedSec = 0;
+  public levelElapsedSec = 0;
   public bestDeaths: number | null = null;
   public lastTaunt = '';
 
   private level: LevelDef = LEVELS[0];
+  private worldTheme: WorldTheme = WORLD_THEMES[0];
+  private customLevel: LevelDef | null = null;
+  private controlsReversed = false;
+  private animTime = 0;
   private solidTiles: SolidBox[] = [];
   private staticSpikes: Array<{ x: number; y: number; w: number; h: number }> = [];
   private spawnPos = { x: 64, y: 288 };
@@ -77,7 +81,7 @@ export class RageBaitEngine {
   private player: PlayerState;
 
   private keys = new Set<string>();
-  private virtualMoveX = 0; // -1..1 from virtual joystick
+  private virtualMoveX = 0; // -1..1 from virtual joystick/pad
   private jumpHeld = false;
   private jumpPressedQueued = false;
   private shakeTime = 0;
@@ -85,17 +89,30 @@ export class RageBaitEngine {
   private hitstopTimer = 0;
   private deathTimer = 0;
   private clearTimer = 0;
+  private clearInputGuard = 0;
   private tauntTimer = 0;
   private activeCharacter: CharacterDef = getCharacterById('classic');
-  private customTaunts: string[] = TAUNTS_HI;
+  private customTaunts: string[] = TAUNTS_EN;
   private onDeathCallback?: () => void;
-  private onLevelClearCallback?: (levelIndex: number) => void;
+  private onLevelClearCallback?: (
+    levelIndex: number,
+    levelDeaths: number,
+    levelElapsedSec: number,
+    isFinalLevel: boolean,
+    isDaily: boolean
+  ) => void;
 
   constructor(
     onSnapshot: (snap: PlatformerSnapshot) => void,
     hooks?: {
       onDeath?: () => void;
-      onLevelClear?: (levelIndex: number) => void;
+      onLevelClear?: (
+        levelIndex: number,
+        levelDeaths: number,
+        levelElapsedSec: number,
+        isFinalLevel: boolean,
+        isDaily: boolean
+      ) => void;
     }
   ) {
     this.onSnapshot = onSnapshot;
@@ -198,30 +215,64 @@ export class RageBaitEngine {
   }
 
   startGame(levelIdx = 0): void {
+    this.customLevel = null;
     this.deaths = 0;
+    this.levelDeaths = 0;
     this.elapsedSec = 0;
+    this.levelElapsedSec = 0;
     this.loadLevel(levelIdx, 'PLAYING');
   }
 
   selectLevel(levelIdx: number): void {
+    this.customLevel = null;
     this.levelDeaths = 0;
+    this.levelElapsedSec = 0;
     this.loadLevel(levelIdx, 'PLAYING');
+  }
+
+  startCustomLevel(level: LevelDef): void {
+    this.customLevel = level;
+    this.levelDeaths = 0;
+    this.levelElapsedSec = 0;
+    this.loadLevel(0, 'PLAYING');
   }
 
   restartLevel(): void {
     this.loadLevel(this.levelIndex, 'PLAYING');
   }
 
+  replayCurrentLevel(): void {
+    this.levelDeaths = 0;
+    this.levelElapsedSec = 0;
+    this.loadLevel(this.levelIndex, 'PLAYING');
+  }
+
+  nextLevel(): void {
+    if (this.customLevel) return;
+    if (this.levelIndex + 1 < LEVELS.length) {
+      this.levelDeaths = 0;
+      this.levelElapsedSec = 0;
+      this.loadLevel(this.levelIndex + 1, 'PLAYING');
+    } else {
+      this.phase = 'VICTORY';
+      this.emitSnapshot();
+    }
+  }
+
   restartAll(): void {
+    this.customLevel = null;
     this.deaths = 0;
     this.levelDeaths = 0;
     this.elapsedSec = 0;
+    this.levelElapsedSec = 0;
     this.loadLevel(0, 'PLAYING');
   }
 
   skipLevel(): void {
+    if (this.customLevel) return;
     this.deaths = 0;
     this.levelDeaths = 0;
+    this.levelElapsedSec = 0;
     if (this.levelIndex + 1 < LEVELS.length) {
       this.loadLevel(this.levelIndex + 1, 'PLAYING');
     } else {
@@ -253,6 +304,12 @@ export class RageBaitEngine {
       }
       if (this.phase === 'DEAD') {
         this.restartLevel();
+        return;
+      }
+      if (this.phase === 'LEVEL_CLEAR' && this.clearInputGuard <= 0) {
+        if (this.levelIndex + 1 < LEVELS.length) {
+          this.nextLevel();
+        }
         return;
       }
       if (this.phase === 'VICTORY') {
@@ -287,16 +344,26 @@ export class RageBaitEngine {
     this.jumpPressedQueued = false;
   }
 
-  private loadLevel(index: number, nextPhase: GamePhase): void {
-    const safeIdx = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
-    this.levelIndex = safeIdx;
-    this.level = LEVELS[safeIdx];
+  private loadLevel(index: number, nextPhase: GamePhase, preserveEffects = false): void {
+    if (this.customLevel) {
+      this.levelIndex = -1;
+      this.level = this.customLevel;
+    } else {
+      const safeIdx = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
+      this.levelIndex = safeIdx;
+      this.level = LEVELS[safeIdx];
+    }
+    this.worldTheme = WORLD_THEMES[this.level.worldId] ?? WORLD_THEMES[0];
+    this.controlsReversed = false;
     this.phase = nextPhase;
     this.solidTiles = [];
     this.staticSpikes = [];
-    this.particles = [];
+    if (!preserveEffects) {
+      this.particles = [];
+      this.shakeTime = 0;
+      this.shakeMag = 0;
+    }
     this.traps = [];
-    this.shakeTime = 0;
     this.hitstopTimer = 0;
     this.deathTimer = 0;
     this.clearTimer = 0;
@@ -336,7 +403,11 @@ export class RageBaitEngine {
     let initialState: TrapRuntime['state'] = 'ARMED';
     if (def.kind === 'vanishing_platform') initialState = 'SOLID';
     else if (def.kind === 'hidden_spike') initialState = 'HIDDEN';
-    else if (def.kind === 'troll_goal') initialState = 'IDLE';
+    else if (def.kind === 'troll_goal' || def.kind === 'fake_door' || def.kind === 'reverse_floor') {
+      initialState = 'IDLE';
+    } else if (def.kind === 'bouncing_spike') {
+      initialState = 'BOUNCING';
+    }
 
     return {
       def,
@@ -382,24 +453,27 @@ export class RageBaitEngine {
     this.shakeTime = Math.max(this.shakeTime, duration);
   }
 
-  private killPlayer(reason: string): void {
+  private killPlayer(reason: string, customTaunt?: string): void {
     if (this.player.dead || this.phase !== 'PLAYING') return;
+    const deathX = this.player.x + this.player.w / 2;
+    const deathY = this.player.y + this.player.h / 2;
     this.player.dead = true;
     this.player.deathReason = reason;
-    this.player.vy = -340;
-    this.player.vx = -this.player.facing * 95;
     this.deaths++;
     this.levelDeaths++;
     this.onDeathCallback?.();
-    this.phase = 'DEAD';
-    this.deathTimer = 0.72;
-    this.hitstopTimer = 0.06;
-    this.addShake(9, 0.25);
-    this.lastTaunt = this.customTaunts[(this.deaths - 1) % this.customTaunts.length];
+    this.lastTaunt =
+      customTaunt ?? this.customTaunts[(this.deaths - 1) % this.customTaunts.length];
     this.tauntTimer = 2.6;
     retroAudio.die();
-    this.spawnBurst(this.player.x + this.player.w / 2, this.player.y + this.player.h / 2, '#ef4444', 16, 220);
-    this.spawnBurst(this.player.x + this.player.w / 2, this.player.y + this.player.h / 2, '#ece8df', 10, 180);
+    // Big juicy red & world-accent pixel death burst preserved right across instant respawn
+    this.spawnBurst(deathX, deathY, this.worldTheme.danger, 22, 260);
+    this.spawnBurst(deathX, deathY, this.worldTheme.accentHex, 10, 190);
+    this.spawnBurst(deathX, deathY, '#f4f0ff', 10, 210);
+    // Hard instant screen shake
+    this.addShake(14, 0.34);
+    // ZERO-WAIT INSTANT RESPAWN back to start tile while shake, burst, and taunt play!
+    this.loadLevel(this.levelIndex, 'PLAYING', true);
     this.emitSnapshot();
   }
 
@@ -439,12 +513,14 @@ export class RageBaitEngine {
     }
 
     if (this.phase === 'LEVEL_CLEAR') {
-      this.clearTimer -= dt;
-      if (this.clearTimer <= 0) {
-        if (this.levelIndex + 1 < LEVELS.length) {
-          this.levelDeaths = 0;
-          this.loadLevel(this.levelIndex + 1, 'PLAYING');
-        } else {
+      if (this.clearInputGuard > 0) {
+        this.clearInputGuard = Math.max(0, this.clearInputGuard - dt);
+      }
+      // Auto-advance to Victory screen after a brief celebratory burst ONLY on the final level.
+      // For levels 1..3, remain in LEVEL_CLEAR so the popup stays visible until the player chooses Next/Replay/Home.
+      if (this.levelIndex + 1 >= LEVELS.length) {
+        this.clearTimer -= dt;
+        if (this.clearTimer <= 0) {
           this.phase = 'VICTORY';
           if (this.bestDeaths === null || this.deaths < this.bestDeaths) {
             this.bestDeaths = this.deaths;
@@ -468,6 +544,8 @@ export class RageBaitEngine {
     }
 
     this.elapsedSec += dt;
+    this.levelElapsedSec += dt;
+    this.animTime += dt;
 
     // 1. Update traps & gather dynamic solids
     this.updateTraps(dt);
@@ -482,12 +560,19 @@ export class RageBaitEngine {
       }
     }
 
-    // 2. Player movement (coyote time + jump buffer + variable jump)
+    // 2. Player movement (coyote time + jump buffer + reverse_floor flip)
     const p = this.player;
+    this.controlsReversed = this.traps.some(
+      (tr) =>
+        tr.def.kind === 'reverse_floor' &&
+        aabbOverlap(p.x, p.y, p.w, p.h, tr.x, tr.y, tr.w, tr.h)
+    );
+
     const left = this.keys.has('ArrowLeft') || this.keys.has('KeyA');
     const right = this.keys.has('ArrowRight') || this.keys.has('KeyD');
     const keyDir = (right ? 1 : 0) - (left ? 1 : 0);
-    const moveDir = keyDir !== 0 ? keyDir : this.virtualMoveX;
+    const rawMoveDir = keyDir !== 0 ? keyDir : this.virtualMoveX;
+    const moveDir = this.controlsReversed ? -rawMoveDir : rawMoveDir;
 
     if (moveDir !== 0) p.facing = moveDir > 0 ? 1 : -1;
 
@@ -517,33 +602,17 @@ export class RageBaitEngine {
     }
 
     if (p.jumpBufferTimer > 0) {
-      if (p.coyoteTimer > 0) {
-        // Tier 1: Ground / Coyote Jump
-        p.vy = TIER_JUMP_VELS[0] ?? JUMP_VEL;
+      // Strictly SINGLE JUMP: only allowed from ground or within coyote time
+      if (p.coyoteTimer > 0 && p.jumpCount < MAX_JUMPS) {
+        p.vy = JUMP_VEL;
         p.onGround = false;
         p.coyoteTimer = 0;
         p.jumpBufferTimer = 0;
         p.jumpCount = 1;
         p.squashX = 0.78;
         p.squashY = 1.24;
-        retroAudio.jumpTier(1);
-        this.spawnBurst(p.x + p.w / 2, p.y + p.h, TIER_PARTICLE_COLORS[0], 5, 80);
-      } else if (p.jumpCount < MAX_JUMPS) {
-        // Tier 2 & 3: Mid-air Multi-Tier Jump
-        const nextTier = p.jumpCount; // 1 -> double, 2 -> triple
-        p.vy = TIER_JUMP_VELS[nextTier] ?? -440;
-        p.jumpBufferTimer = 0;
-        p.jumpCount = nextTier + 1;
-        p.squashX = 0.72;
-        p.squashY = 1.3;
-        retroAudio.jumpTier(p.jumpCount);
-        this.spawnBurst(
-          p.x + p.w / 2,
-          p.y + p.h,
-          TIER_PARTICLE_COLORS[nextTier] ?? '#fbbf24',
-          7 + nextTier * 2,
-          105 + nextTier * 20
-        );
+        retroAudio.jump();
+        this.spawnBurst(p.x + p.w / 2, p.y + p.h, '#d6c7a9', 6, 85);
       }
     }
 
@@ -630,6 +699,20 @@ export class RageBaitEngine {
           return;
         }
       }
+      if (tr.def.kind === 'bouncing_spike') {
+        if (aabbOverlap(p.x + 4, p.y + 3, p.w - 8, p.h - 4, tr.x + 6, tr.y + 10, tr.w - 12, tr.h - 10)) {
+          this.killPlayer(tr.def.label ?? 'Bouncing Spike');
+          return;
+        }
+      }
+      if (tr.def.kind === 'fake_door' && tr.state === 'IDLE') {
+        if (aabbOverlap(p.x, p.y, p.w, p.h, tr.x + 4, tr.y + 2, tr.w - 8, tr.h - 2)) {
+          retroAudio.trollHop();
+          this.spawnBurst(tr.x + 16, tr.y + 16, '#ff2e54', 18, 220);
+          this.killPlayer('Fake Door', "Plot twist! That door was fake.");
+          return;
+        }
+      }
       if (tr.def.kind === 'falling_ceiling' && tr.state === 'FALLING') {
         if (aabbOverlap(p.x + 2, p.y + 2, p.w - 4, p.h - 4, tr.x + 2, tr.y + 2, tr.w - 4, tr.h)) {
           this.killPlayer(tr.def.label ?? 'Falling Ceiling');
@@ -651,11 +734,23 @@ export class RageBaitEngine {
         this.goalRect.h - 2
       )
     ) {
+      const isDaily = Boolean(this.customLevel?.isDaily);
+      const isFinal = !isDaily && this.levelIndex + 1 >= LEVELS.length;
       this.phase = 'LEVEL_CLEAR';
-      this.clearTimer = 0.85;
-      this.onLevelClearCallback?.(this.levelIndex);
+      this.clearTimer = isFinal ? 0.55 : 0;
+      this.clearInputGuard = 0.4;
+      this.clearInputs();
+      this.virtualMoveX = 0;
+      this.onLevelClearCallback?.(
+        this.levelIndex,
+        this.levelDeaths,
+        this.levelElapsedSec,
+        isFinal,
+        isDaily
+      );
       retroAudio.win();
-      this.spawnBurst(this.goalRect.x + 16, this.goalRect.y + 14, '#f59e0b', 20, 200);
+      this.spawnBurst(this.goalRect.x + 16, this.goalRect.y + 14, this.worldTheme.accentHex, 24, 220);
+      this.spawnBurst(this.goalRect.x + 16, this.goalRect.y + 14, '#ffffff', 16, 190);
       this.emitSnapshot();
     }
   }
@@ -733,13 +828,19 @@ export class RageBaitEngine {
           tr.hasTriggered = true;
           tr.progress = 0;
           retroAudio.trollHop();
-          this.spawnBurst(this.goalRect.x + 16, this.goalRect.y + 16, '#f59e0b', 8, 120);
+          this.spawnBurst(this.goalRect.x + 16, this.goalRect.y + 16, this.worldTheme.accentHex, 8, 120);
         } else if (tr.state === 'DODGED' && tr.progress < 1) {
           tr.progress = Math.min(1, tr.progress + dt * 5.2);
           const ease = 1 - Math.pow(1 - tr.progress, 3);
           this.goalRect.x = tr.startX + (tr.targetX - tr.startX) * ease;
           this.goalRect.y = tr.startY + (tr.targetY - tr.startY) * ease;
         }
+      } else if (tr.def.kind === 'bouncing_spike') {
+        const amp = tr.def.hopHeight ?? 54;
+        const speed = tr.def.hopSpeed ?? 0.9;
+        const phase = tr.def.phaseOffset ?? 0;
+        const hop = Math.abs(Math.sin(this.animTime * Math.PI * speed + phase));
+        tr.y = tr.startY - hop * amp;
       }
     }
   }
@@ -756,12 +857,14 @@ export class RageBaitEngine {
     const sy = this.shakeTime > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
     ctx.translate(Math.round(sx), Math.round(sy));
 
-    // 1. Background cave sky (cool slate sandstone mood)
-    ctx.fillStyle = '#1b1f2c';
+    const th = this.worldTheme;
+
+    // 1. World-themed retro cave background
+    ctx.fillStyle = th.bg;
     ctx.fillRect(-16, -16, LOGICAL_W + 32, LOGICAL_H + 32);
 
-    // Subtle parallax pixel stone bricks in background
-    ctx.fillStyle = '#232838';
+    // Subtle pixel masonry pattern
+    ctx.fillStyle = th.masonry;
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if ((r + c) % 3 === 0) {
@@ -782,8 +885,10 @@ export class RageBaitEngine {
 
     // 4. Traps
     for (const tr of this.traps) {
-      if (tr.def.kind === 'falling_ceiling') {
-        this.drawBrickTile(
+      if (tr.def.kind === 'reverse_floor') {
+        this.drawReverseFloor(ctx, tr);
+      } else if (tr.def.kind === 'falling_ceiling') {
+        this.drawCeilingTile(
           ctx,
           Math.round(tr.x + tr.shakeOffsetX),
           Math.round(tr.y + tr.shakeOffsetY),
@@ -794,10 +899,14 @@ export class RageBaitEngine {
         this.drawVanishingPlatform(ctx, tr);
       } else if (tr.def.kind === 'hidden_spike' && tr.progress > 0) {
         this.drawSpikes(ctx, tr.x, tr.y, tr.w, tr.h, tr.progress);
+      } else if (tr.def.kind === 'bouncing_spike') {
+        this.drawSpikes(ctx, Math.round(tr.x), Math.round(tr.y), tr.w, tr.h, 1);
+      } else if (tr.def.kind === 'fake_door') {
+        this.drawFakeDoor(ctx, Math.round(tr.x), Math.round(tr.y));
       }
     }
 
-    // 5. Goal Door
+    // 5. Real Goal Door
     this.drawGoalDoor(ctx, Math.round(this.goalRect.x), Math.round(this.goalRect.y));
 
     // 6. Player Sprite
@@ -811,26 +920,80 @@ export class RageBaitEngine {
     }
     ctx.globalAlpha = 1;
 
-    // 8. Comic Taunt Banner on death (brief, inside top of cave above floor)
-    if (this.tauntTimer > 0 && this.lastTaunt) {
+    // 8. Reverse Controls Active Indicator inside canvas
+    if (this.controlsReversed && !this.tauntTimer) {
       ctx.save();
-      ctx.font = '700 13px "Noto Sans Devanagari", "Outfit", sans-serif';
-      const tw = ctx.measureText(this.lastTaunt).width;
-      const bx = Math.round((LOGICAL_W - tw - 24) / 2);
-      const by = 44;
-      ctx.fillStyle = 'rgba(20, 23, 31, 0.9)';
-      ctx.fillRect(bx, by, tw + 24, 28);
-      ctx.strokeStyle = '#ef4444';
+      ctx.font = '700 12px "Silkscreen", sans-serif';
+      const label = '⇄ REVERSED FLOOR!';
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 24;
+      const bx = Math.round((LOGICAL_W - bw) / 2);
+      ctx.fillStyle = th.bg;
+      ctx.fillRect(bx, 40, bw, 26);
+      ctx.strokeStyle = '#e879f9';
       ctx.lineWidth = 2;
-      ctx.strokeRect(bx, by, tw + 24, 28);
-      ctx.fillStyle = '#fde68a';
+      ctx.strokeRect(bx, 40, bw, 26);
+      ctx.fillStyle = '#f0abfc';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(this.lastTaunt, LOGICAL_W / 2, by + 14);
+      ctx.fillText(label, LOGICAL_W / 2, 53);
+      ctx.restore();
+    }
+
+    // 9. Chunky Funny Taunt Banner on death (visible while playing after instant respawn)
+    if (this.tauntTimer > 0 && this.lastTaunt) {
+      ctx.save();
+      ctx.font = '700 13px "Noto Sans Devanagari", "Silkscreen", sans-serif';
+      const tw = ctx.measureText(this.lastTaunt).width;
+      const bw = Math.min(LOGICAL_W - 24, tw + 28);
+      const bx = Math.round((LOGICAL_W - bw) / 2);
+      const by = 40;
+      ctx.fillStyle = '#0a0414';
+      ctx.fillRect(bx + 3, by + 3, bw, 30);
+      ctx.fillStyle = th.bg;
+      ctx.fillRect(bx, by, bw, 30);
+      ctx.strokeStyle = th.danger;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, bw, 30);
+      ctx.fillStyle = th.accentHex;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.lastTaunt, LOGICAL_W / 2, by + 15, bw - 14);
       ctx.restore();
     }
 
     ctx.restore();
+  }
+
+  private drawReverseFloor(ctx: CanvasRenderingContext2D, tr: TrapRuntime): void {
+    const x = Math.round(tr.x);
+    const y = Math.round(tr.y + tr.h - 6);
+    const pulse = 0.55 + Math.sin(this.animTime * 6) * 0.25;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = '#d946ef';
+    ctx.fillRect(x, y, tr.w, 6);
+    ctx.fillStyle = '#fdf4ff';
+    for (let cx = x + 6; cx < x + tr.w - 6; cx += 16) {
+      ctx.fillRect(cx, y + 2, 6, 2);
+    }
+    ctx.restore();
+  }
+
+  private drawFakeDoor(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    const th = this.worldTheme;
+    // Intentionally nearly identical to real door — tiny sneaky red wink dot betrays it!
+    ctx.fillStyle = th.doorFrame;
+    ctx.fillRect(x + 2, y - 4, TILE_SIZE - 4, TILE_SIZE + 4);
+    ctx.fillStyle = th.doorGlow;
+    ctx.fillRect(x + 5, y - 1, TILE_SIZE - 10, TILE_SIZE + 1);
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(x + 9, y + 4, TILE_SIZE - 18, TILE_SIZE - 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 19, y + 18, 3, 3);
+    // Tiny mischievous red eye pixel at top
+    ctx.fillStyle = th.danger;
+    ctx.fillRect(x + 14, y - 10, 4, 4);
   }
 
   private drawBrickTile(
@@ -840,21 +1003,20 @@ export class RageBaitEngine {
     w: number,
     h: number
   ): void {
-    ctx.fillStyle = '#8e5a3b';
+    const th = this.worldTheme;
+    ctx.fillStyle = th.brick;
     ctx.fillRect(x, y, w, h);
 
-    // Top highlight bevel
-    ctx.fillStyle = '#c88d61';
+    ctx.fillStyle = th.brickTop;
     ctx.fillRect(x, y, w, 4);
-    ctx.fillRect(x, y, 3, h);
+    ctx.fillStyle = th.brickTopHighlight;
+    ctx.fillRect(x, y, w, 1);
 
-    // Bottom shadow bevel
-    ctx.fillStyle = '#4c2f20';
+    ctx.fillStyle = th.brickShadow;
     ctx.fillRect(x, y + h - 4, w, 4);
-    ctx.fillRect(x + w - 3, y, 3, h);
+    ctx.fillRect(x + w - 3, y + 4, 3, h - 4);
 
-    // Mortar lines
-    ctx.fillStyle = '#5c3a27';
+    ctx.fillStyle = th.mortar;
     ctx.fillRect(x, y + Math.floor(h / 2) - 1, w, 2);
     for (let bx = 16; bx < w; bx += 32) {
       ctx.fillRect(x + bx, y + 4, 2, Math.floor(h / 2) - 5);
@@ -864,20 +1026,41 @@ export class RageBaitEngine {
     }
   }
 
+  private drawCeilingTile(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ): void {
+    const th = this.worldTheme;
+    ctx.fillStyle = th.ceilingBody;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = th.ceilingTrim;
+    ctx.fillRect(x, y + h - 4, w, 4);
+
+    ctx.fillStyle = th.mortar;
+    ctx.fillRect(x, y + Math.floor(h / 2) - 1, w, 2);
+    for (let bx = 16; bx < w; bx += 32) {
+      ctx.fillRect(x + bx, y + 3, 2, Math.floor(h / 2) - 4);
+    }
+  }
+
   private drawVanishingPlatform(ctx: CanvasRenderingContext2D, tr: TrapRuntime): void {
+    const th = this.worldTheme;
     const x = Math.round(tr.x + tr.shakeOffsetX);
     const y = Math.round(tr.y);
-    ctx.fillStyle = tr.state === 'CRACKING' ? '#b35c3e' : '#946243';
+    ctx.fillStyle = tr.state === 'CRACKING' ? '#7f1d45' : th.brick;
     ctx.fillRect(x, y, tr.w, tr.h);
 
-    ctx.fillStyle = '#d49a6a';
+    ctx.fillStyle = tr.state === 'CRACKING' ? th.danger : th.brickTop;
     ctx.fillRect(x, y, tr.w, 4);
-    ctx.fillStyle = '#4d3020';
+    ctx.fillStyle = th.brickShadow;
     ctx.fillRect(x, y + tr.h - 4, tr.w, 4);
 
-    // Pixel cracks appear immediately when stepped on
     if (tr.state === 'CRACKING') {
-      ctx.fillStyle = '#1b1f2c';
+      ctx.fillStyle = th.bg;
       ctx.fillRect(x + Math.floor(tr.w * 0.25), y + 4, 3, 10);
       ctx.fillRect(x + Math.floor(tr.w * 0.28), y + 12, 3, 9);
       ctx.fillRect(x + Math.floor(tr.w * 0.68), y + 2, 3, 12);
@@ -900,7 +1083,7 @@ export class RageBaitEngine {
 
     for (let i = 0; i < count; i++) {
       const sx = x + i * sw;
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#e2e8f0';
       ctx.beginPath();
       ctx.moveTo(sx + 1, baseY);
       ctx.lineTo(sx + sw / 2, baseY - spikeH);
@@ -908,36 +1091,30 @@ export class RageBaitEngine {
       ctx.closePath();
       ctx.fill();
 
-      // Left edge glint / right edge shadow
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(Math.round(sx + sw / 2 - 1), Math.round(baseY - spikeH + 2), 2, Math.max(2, spikeH - 6));
       ctx.fillStyle = '#64748b';
       ctx.fillRect(Math.round(sx + sw - 3), Math.round(baseY - 4), 2, 4);
 
-      // Crimson tip accent
-      if (progress > 0.35) {
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(Math.round(sx + sw / 2 - 1), Math.round(baseY - spikeH), 2, 4);
+      if (progress > 0.3) {
+        ctx.fillStyle = this.worldTheme.danger;
+        ctx.fillRect(Math.round(sx + sw / 2 - 2), Math.round(baseY - spikeH), 4, 6);
       }
     }
   }
 
   private drawGoalDoor(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    // Golden frame
-    ctx.fillStyle = '#d97706';
+    const th = this.worldTheme;
+    ctx.fillStyle = th.doorFrame;
     ctx.fillRect(x + 2, y - 4, TILE_SIZE - 4, TILE_SIZE + 4);
-    // Door inner panel
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(x + 6, y, TILE_SIZE - 12, TILE_SIZE);
-    // Dark doorway slit
-    ctx.fillStyle = '#291f14';
+    ctx.fillStyle = th.doorGlow;
+    ctx.fillRect(x + 5, y - 1, TILE_SIZE - 10, TILE_SIZE + 1);
+    ctx.fillStyle = th.bg;
     ctx.fillRect(x + 9, y + 4, TILE_SIZE - 18, TILE_SIZE - 4);
-    // Knob
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(x + 19, y + 18, 3, 3);
-    // Top sparkle pixel
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(x + 14, y - 9, 4, 4);
+    ctx.fillStyle = th.doorGlow;
+    ctx.fillRect(x + 14, y - 10, 4, 4);
   }
 
   private drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState): void {
@@ -1002,12 +1179,16 @@ export class RageBaitEngine {
       phase: this.phase,
       levelIndex: this.levelIndex,
       levelCount: LEVELS.length,
-      levelTitleHi: this.level.titleHi,
-      levelTitleEn: this.level.titleEn,
-      levelHintHi: this.level.hintHi,
+      worldId: this.level.worldId,
+      isDaily: Boolean(this.customLevel?.isDaily),
+      levelTitle: this.level.title,
+      levelHint: this.level.hint,
       deaths: this.deaths,
       levelDeaths: this.levelDeaths,
       elapsedSec: this.elapsedSec,
+      levelElapsedSec: this.levelElapsedSec,
+      isFinalLevel: !this.customLevel && this.levelIndex + 1 >= LEVELS.length,
+      controlsReversed: this.controlsReversed,
       bestDeaths: this.bestDeaths,
       muted: retroAudio.muted,
       lastTaunt: this.lastTaunt,

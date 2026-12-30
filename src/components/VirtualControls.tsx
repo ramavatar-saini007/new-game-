@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface VirtualControlsProps {
   onMoveX: (axis: number) => void;
@@ -8,8 +8,6 @@ interface VirtualControlsProps {
   jumpLabel?: string;
 }
 
-const MAX_RADIUS = 38;
-
 export const VirtualControls: React.FC<VirtualControlsProps> = ({
   onMoveX,
   onJumpPress,
@@ -17,95 +15,112 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
   jumpLabel = 'JUMP',
 }) => {
   const padRef = useRef<HTMLDivElement | null>(null);
-  const pointerIdRef = useRef<number | null>(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const movePointerIdRef = useRef<number | null>(null);
+  const jumpPointerIdRef = useRef<number | null>(null);
+  const [dir, setDir] = useState<-1 | 0 | 1>(0);
   const [jumping, setJumping] = useState(false);
 
-  const updateFromClient = (clientX: number, clientY: number) => {
+  const updateDirFromClient = (clientX: number) => {
     const pad = padRef.current;
     if (!pad) return;
     const rect = pad.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    const scale = dist > MAX_RADIUS ? MAX_RADIUS / dist : 1;
-    const kx = dx * scale;
-    const ky = dy * scale * 0.4; // gently flatten vertical travel
-    setKnob({ x: kx, y: ky });
-
-    const rawAxis = kx / MAX_RADIUS;
-    // Small deadzone for clean stopping
-    onMoveX(Math.abs(rawAxis) < 0.16 ? 0 : rawAxis > 0 ? 1 : -1);
+    const relX = (clientX - rect.left) / rect.width;
+    const nextDir: -1 | 0 | 1 = relX < 0.46 ? -1 : relX > 0.54 ? 1 : 0;
+    setDir(nextDir);
+    onMoveX(nextDir);
   };
 
-  const resetStick = () => {
-    pointerIdRef.current = null;
-    setKnob({ x: 0, y: 0 });
+  const resetMove = () => {
+    movePointerIdRef.current = null;
+    setDir(0);
     onMoveX(0);
   };
 
+  const releaseJump = () => {
+    jumpPointerIdRef.current = null;
+    setJumping(false);
+    onJumpRelease();
+  };
+
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between px-6 pb-6 sm:px-10 sm:pb-8">
-      {/* Virtual Analog Joystick */}
+    <div
+      className="game-lock pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between"
+      style={{
+        paddingLeft: 'max(14px, env(safe-area-inset-left))',
+        paddingRight: 'max(14px, env(safe-area-inset-right))',
+        paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
+      }}
+    >
+      {/* Left Side: Chunky Sliding Left/Right Pixel Pad */}
       <div
         ref={padRef}
         onPointerDown={(e) => {
-          pointerIdRef.current = e.pointerId;
+          e.preventDefault();
+          movePointerIdRef.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
-          updateFromClient(e.clientX, e.clientY);
+          updateDirFromClient(e.clientX);
         }}
         onPointerMove={(e) => {
-          if (pointerIdRef.current !== e.pointerId) return;
-          updateFromClient(e.clientX, e.clientY);
+          if (movePointerIdRef.current !== e.pointerId) return;
+          updateDirFromClient(e.clientX);
         }}
         onPointerUp={(e) => {
-          if (pointerIdRef.current === e.pointerId) resetStick();
+          if (movePointerIdRef.current === e.pointerId) resetMove();
         }}
         onPointerCancel={(e) => {
-          if (pointerIdRef.current === e.pointerId) resetStick();
+          if (movePointerIdRef.current === e.pointerId) resetMove();
         }}
-        className="pointer-events-auto relative flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-[#e6dfd1]/25 bg-[#161a24]/55 backdrop-blur-xs select-none"
-        aria-label="Virtual Joystick"
+        onContextMenu={(e) => e.preventDefault()}
+        className="game-lock pointer-events-auto grid h-[74px] w-[164px] grid-cols-2 gap-2.5 sm:h-[82px] sm:w-[180px]"
+        aria-label="Movement Controls"
       >
         <div
-          style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
-          className="h-12 w-12 rounded-full border border-amber-200/60 bg-amber-500/80 shadow-lg transition-transform duration-75"
-        />
+          className={`flex h-full items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 ${
+            dir === -1
+              ? 'scale-95 border-white bg-[#39ff14] text-[#0b0417] shadow-[0_0_24px_rgba(57,255,20,0.85)]'
+              : 'border-[#7c4dff] bg-[#1a0c38]/80 text-[#f4f0ff]'
+          }`}
+        >
+          <ChevronLeft className="h-9 w-9 sm:h-10 sm:w-10" strokeWidth={3} />
+        </div>
+        <div
+          className={`flex h-full items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 ${
+            dir === 1
+              ? 'scale-95 border-white bg-[#39ff14] text-[#0b0417] shadow-[0_0_24px_rgba(57,255,20,0.85)]'
+              : 'border-[#7c4dff] bg-[#1a0c38]/80 text-[#f4f0ff]'
+          }`}
+        >
+          <ChevronRight className="h-9 w-9 sm:h-10 sm:w-10" strokeWidth={3} />
+        </div>
       </div>
 
-      {/* Virtual Jump Button */}
+      {/* Right Side: Big Crimson Red / Neon Jump Button */}
       <button
         type="button"
+        data-game-control="jump"
         onPointerDown={(e) => {
           e.preventDefault();
+          jumpPointerIdRef.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
           setJumping(true);
           onJumpPress();
         }}
-        onPointerUp={() => {
-          setJumping(false);
-          onJumpRelease();
+        onPointerUp={(e) => {
+          if (jumpPointerIdRef.current === e.pointerId) releaseJump();
         }}
-        onPointerLeave={() => {
-          if (jumping) {
-            setJumping(false);
-            onJumpRelease();
-          }
+        onPointerCancel={(e) => {
+          if (jumpPointerIdRef.current === e.pointerId) releaseJump();
         }}
-        onPointerCancel={() => {
-          setJumping(false);
-          onJumpRelease();
-        }}
-        className={`pointer-events-auto flex h-22 w-22 touch-none flex-col items-center justify-center rounded-full border-2 font-semibold shadow-lg transition select-none ${
+        onContextMenu={(e) => e.preventDefault()}
+        className={`game-lock pointer-events-auto flex h-[86px] w-[86px] flex-col items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 sm:h-[94px] sm:w-[94px] ${
           jumping
-            ? 'scale-95 border-amber-200 bg-amber-400 text-[#14171f]'
-            : 'border-amber-300/60 bg-amber-500/85 text-[#14171f] backdrop-blur-xs'
+            ? 'scale-92 border-white bg-[#ff2e54] text-white shadow-[0_0_28px_rgba(255,46,84,0.95)]'
+            : 'border-[#ffc2ce] bg-[#ff2e54]/90 text-white shadow-[0_5px_0_#881337,0_10px_24px_-6px_rgba(255,46,84,0.7)]'
         }`}
         aria-label="Jump Button"
       >
-        <ArrowUp className="h-7 w-7" />
-        <span className="text-[11px] font-bold">{jumpLabel}</span>
+        <ArrowUp className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={3} />
+        <span className="font-pixel mt-0.5 text-[9px] font-bold">{jumpLabel}</span>
       </button>
     </div>
   );

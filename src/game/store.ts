@@ -1,10 +1,22 @@
 export type AppScreenState = 'LOBBY' | 'PROFILE' | 'SHOP' | 'WALLET' | 'LEVEL_SELECT' | 'PLAYING' | 'VICTORY';
 
-export type UnlockMethod = 'free' | 'ad' | 'coins';
+export type UnlockMethod = 'free' | 'coins';
+
+export const TOTAL_LEVELS = 20;
+export const AD_COIN_REWARD = 10;
+export const AD_COOLDOWN_MS = 60_000;
+export const DAILY_REWARD_COINS = 25;
+
+export function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export interface CharacterDef {
   id: string;
-  nameHi: string;
   nameEn: string;
   bodyColor: string;
   shadowColor: string;
@@ -14,50 +26,48 @@ export interface CharacterDef {
   unlockMethod: UnlockMethod;
   priceCoins: number;
   productId?: string;
-  lockLabelHi: string;
 }
 
 export interface PlayerProfile {
   name: string;
   coins: number;
-  unlockedLevels: number; // highest 1-based level count unlocked (1..4)
+  unlockedLevels: number; // highest 1-based level count unlocked (1..20)
   clearedLevels: number[];
   unlockedCharacters: string[];
   selectedCharacter: string;
   totalDeaths: number;
   totalClears: number;
+  lastAdRewardAt: number;
+  dailyPlayedDate: string; // YYYY-MM-DD when user spent today's 1 daily attempt
+  dailyWonDate: string; // YYYY-MM-DD when user claimed today's daily reward
 }
 
 export const CHARACTERS: CharacterDef[] = [
   {
     id: 'classic',
-    nameHi: 'क्लासिक हीरो',
     nameEn: 'Classic Hero',
     bodyColor: '#f2ede2',
     shadowColor: '#c8bfad',
-    scarfColor: '#ef4444',
+    scarfColor: '#ff2e54',
     bootColor: '#262936',
     eyeColor: '#181a24',
     unlockMethod: 'free',
     priceCoins: 0,
-    lockLabelHi: 'अनलॉक',
   },
   {
     id: 'shadow',
-    nameHi: 'शैडो निंजा',
     nameEn: 'Shadow Ninja',
-    bodyColor: '#272c3a',
-    shadowColor: '#181c26',
-    scarfColor: '#f59e0b',
-    bootColor: '#10131a',
-    eyeColor: '#fde68a',
-    unlockMethod: 'ad',
-    priceCoins: 0,
-    lockLabelHi: 'विज्ञापन से अनलॉक',
+    bodyColor: '#2a3147',
+    shadowColor: '#181d2c',
+    scarfColor: '#39ff14',
+    bootColor: '#0c101b',
+    eyeColor: '#39ff14',
+    unlockMethod: 'coins',
+    priceCoins: 200,
+    productId: 'char_shadow',
   },
   {
     id: 'scout',
-    nameHi: 'फ़ॉरेस्ट स्काउट',
     nameEn: 'Forest Scout',
     bodyColor: '#34d399',
     shadowColor: '#059669',
@@ -65,50 +75,52 @@ export const CHARACTERS: CharacterDef[] = [
     bootColor: '#3f2e21',
     eyeColor: '#0f172a',
     unlockMethod: 'coins',
-    priceCoins: 150,
+    priceCoins: 500,
     productId: 'char_scout',
-    lockLabelHi: '150 कॉइन्स / ₹49',
   },
   {
     id: 'champion',
-    nameHi: 'गोल्डन चैंपियन',
     nameEn: 'Golden Champion',
     bodyColor: '#fbbf24',
     shadowColor: '#d97706',
-    scarfColor: '#dc2626',
+    scarfColor: '#ff2e54',
     bootColor: '#451a03',
     eyeColor: '#1c1917',
     unlockMethod: 'coins',
-    priceCoins: 300,
+    priceCoins: 1000,
     productId: 'char_champion',
-    lockLabelHi: '300 कॉइन्स / ₹99',
   },
 ];
 
 export const DEFAULT_PROFILE: PlayerProfile = {
-  name: 'खिलाड़ी',
-  coins: 150,
+  name: 'Player',
+  coins: 0,
   unlockedLevels: 1,
   clearedLevels: [],
   unlockedCharacters: ['classic'],
   selectedCharacter: 'classic',
   totalDeaths: 0,
   totalClears: 0,
+  lastAdRewardAt: 0,
+  dailyPlayedDate: '',
+  dailyWonDate: '',
 };
 
-const PROFILE_STORAGE_KEY = 'pixel_bait_profile_v2';
+const PROFILE_STORAGE_KEY = 'bewafa_floor_profile_v1';
 
 export function loadProfile(): PlayerProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_PROFILE };
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    const rawName = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+    const cleanName = !rawName || /[\u0900-\u097F]/.test(rawName) ? DEFAULT_PROFILE.name : rawName;
     return {
-      name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name : DEFAULT_PROFILE.name,
-      coins: typeof parsed.coins === 'number' && parsed.coins >= 0 ? parsed.coins : DEFAULT_PROFILE.coins,
+      name: cleanName,
+      coins: typeof parsed.coins === 'number' && parsed.coins >= 0 ? parsed.coins : 0,
       unlockedLevels:
         typeof parsed.unlockedLevels === 'number'
-          ? Math.max(1, Math.min(4, parsed.unlockedLevels))
+          ? Math.max(1, Math.min(TOTAL_LEVELS, parsed.unlockedLevels))
           : DEFAULT_PROFILE.unlockedLevels,
       clearedLevels: Array.isArray(parsed.clearedLevels) ? parsed.clearedLevels : [],
       unlockedCharacters:
@@ -119,6 +131,12 @@ export function loadProfile(): PlayerProfile {
         typeof parsed.selectedCharacter === 'string' ? parsed.selectedCharacter : 'classic',
       totalDeaths: typeof parsed.totalDeaths === 'number' ? parsed.totalDeaths : 0,
       totalClears: typeof parsed.totalClears === 'number' ? parsed.totalClears : 0,
+      lastAdRewardAt:
+        typeof parsed.lastAdRewardAt === 'number' && parsed.lastAdRewardAt > 0
+          ? parsed.lastAdRewardAt
+          : 0,
+      dailyPlayedDate: typeof parsed.dailyPlayedDate === 'string' ? parsed.dailyPlayedDate : '',
+      dailyWonDate: typeof parsed.dailyWonDate === 'string' ? parsed.dailyWonDate : '',
     };
   } catch {
     return { ...DEFAULT_PROFILE };

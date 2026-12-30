@@ -1,16 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Home,
-  RotateCcw,
-  Volume2,
-  VolumeX,
+  Clock,
   FastForward,
+  Grid2X2,
+  Home,
   Maximize2,
   Minimize2,
-  Grid2X2,
+  RotateCcw,
+  Share2,
   ShoppingBag,
-  Wallet,
+  Skull,
+  Trophy,
   User,
+  Volume2,
+  VolumeX,
+  Wallet,
 } from 'lucide-react';
 import { LobbyLayer } from './components/LobbyLayer';
 import { ProfileLayer } from './components/ProfileLayer';
@@ -19,40 +23,66 @@ import { WalletLayer } from './components/WalletLayer';
 import { LevelSelectLayer } from './components/LevelSelectLayer';
 import { BillingModal } from './components/BillingModal';
 import { VirtualControls } from './components/VirtualControls';
+import { LevelClearModal, formatTime } from './components/LevelClearModal';
+import { RotatePrompt } from './components/RotatePrompt';
 import {
   playBilling,
   type BillingPurchase,
   type BillingResponseCode,
   type InAppProduct,
 } from './billing/playBilling';
-import {
-  loadLanguage,
-  saveLanguage,
-  TRANSLATIONS,
-  type Lang,
-} from './i18n/translations';
+import { buildWhatsAppShareUrl, pickClearTaunt, TEXT } from './i18n/translations';
+import { retroAudio } from './game/audio';
 import { RageBaitEngine } from './game/engine';
-import { LEVELS } from './game/levels';
+import { generateDailyChallengeLevel, LEVELS, WORLD_THEMES } from './game/levels';
 import {
+  AD_COIN_REWARD,
+  DAILY_REWARD_COINS,
   DEFAULT_PROFILE,
+  getTodayDateKey,
   loadProfile,
   saveProfile,
   type AppScreenState,
   type CharacterDef,
   type PlayerProfile,
 } from './game/store';
-import type { PlatformerSnapshot } from './game/types';
+import type { LevelDef, PlatformerSnapshot } from './game/types';
+
+interface LevelClearInfo {
+  levelIndex: number;
+  levelDeaths: number;
+  levelElapsedSec: number;
+  taunt: string;
+  isDaily: boolean;
+  dailyRewardCoins: number;
+}
+
+interface VictoryStats {
+  totalDeaths: number;
+  totalTimeSec: number;
+  levelsCleared: number;
+  taunt: string;
+}
 
 export default function App() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<RageBaitEngine | null>(null);
   const pendingLevelRef = useRef(0);
+  const pendingDailyRef = useRef<LevelDef | null>(null);
+  const selectedCharRef = useRef<string>('classic');
+  const dailyWonDateRef = useRef<string>('');
 
   const [screen, setScreen] = useState<AppScreenState>('LOBBY');
-  const [lang, setLang] = useState<Lang>(() => loadLanguage());
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const [snap, setSnap] = useState<PlatformerSnapshot | null>(null);
+  const [levelClearInfo, setLevelClearInfo] = useState<LevelClearInfo | null>(null);
+  const [victoryStats, setVictoryStats] = useState<VictoryStats>({
+    totalDeaths: 0,
+    totalTimeSec: 0,
+    levelsCleared: LEVELS.length,
+    taunt: pickClearTaunt(0, 0),
+  });
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [products] = useState<InAppProduct[]>(() => playBilling.queryProductDetails());
@@ -62,18 +92,27 @@ export default function App() {
   const [pendingProduct, setPendingProduct] = useState<InAppProduct | null>(null);
   const [notice, setNotice] = useState('');
 
-  const t = useMemo(() => TRANSLATIONS[lang], [lang]);
+  const t = TEXT;
+  selectedCharRef.current = profile.selectedCharacter;
+  dailyWonDateRef.current = profile.dailyWonDate;
 
   const showNotice = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(''), 2800);
   };
 
-  // Persist language & sync localized in-canvas taunts
+  // Global 8-bit click sound on every interactive button press (skip gameplay jump pad)
   useEffect(() => {
-    saveLanguage(lang);
-    engineRef.current?.setTaunts(t.taunts);
-  }, [lang, t.taunts]);
+    const onGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.dataset.gameControl === 'jump') return;
+      retroAudio.click();
+    };
+    window.addEventListener('click', onGlobalClick, true);
+    return () => window.removeEventListener('click', onGlobalClick, true);
+  }, []);
 
   // Persist profile & sync active character skin
   useEffect(() => {
@@ -126,10 +165,22 @@ export default function App() {
       return;
     }
 
+    setLevelClearInfo(null);
+
     const engine = new RageBaitEngine(
       (next) => {
         setSnap(next);
+        if (next.phase === 'PLAYING') {
+          setLevelClearInfo(null);
+        }
         if (next.phase === 'VICTORY') {
+          setVictoryStats({
+            totalDeaths: next.deaths,
+            totalTimeSec: next.elapsedSec,
+            levelsCleared: LEVELS.length,
+            taunt: pickClearTaunt(next.deaths, next.deaths + Math.floor(next.elapsedSec)),
+          });
+          setLevelClearInfo(null);
           setScreen('VICTORY');
         }
       },
@@ -140,7 +191,40 @@ export default function App() {
             totalDeaths: prev.totalDeaths + 1,
           }));
         },
-        onLevelClear: (levelIdx) => {
+        onLevelClear: (levelIdx, levelDeaths, levelElapsedSec, isFinalLevel, isDaily) => {
+          const today = getTodayDateKey();
+          const clearTaunt = pickClearTaunt(
+            levelDeaths,
+            levelIdx + levelDeaths + Math.floor(levelElapsedSec)
+          );
+
+          if (isDaily) {
+            const rewardEarned = dailyWonDateRef.current === today ? 0 : DAILY_REWARD_COINS;
+            dailyWonDateRef.current = today;
+            setProfile((prev) => {
+              const alreadyWonToday = prev.dailyWonDate === today;
+              return {
+                ...prev,
+                coins: alreadyWonToday ? prev.coins : prev.coins + DAILY_REWARD_COINS,
+                dailyWonDate: today,
+                totalClears: prev.totalClears + 1,
+              };
+            });
+            setLevelClearInfo({
+              levelIndex: 0,
+              levelDeaths,
+              levelElapsedSec,
+              taunt: clearTaunt,
+              isDaily: true,
+              dailyRewardCoins: rewardEarned,
+            });
+            if (rewardEarned > 0) {
+              showNotice(t.dailyRewardEarned);
+            }
+            return;
+          }
+
+          // Regular level clears award 0 coins
           setProfile((prev) => {
             const alreadyCleared = prev.clearedLevels.includes(levelIdx);
             const nextCleared = alreadyCleared
@@ -152,23 +236,37 @@ export default function App() {
             );
             return {
               ...prev,
-              coins: prev.coins + (alreadyCleared ? 40 : 100),
               clearedLevels: nextCleared,
               unlockedLevels: nextUnlocked,
               totalClears: prev.totalClears + 1,
             };
           });
+
+          if (!isFinalLevel) {
+            setLevelClearInfo({
+              levelIndex: levelIdx,
+              levelDeaths,
+              levelElapsedSec,
+              taunt: clearTaunt,
+              isDaily: false,
+              dailyRewardCoins: 0,
+            });
+          }
         },
       }
     );
 
-    engine.setCharacter(profile.selectedCharacter);
-    engine.setTaunts(t.taunts);
+    engine.setCharacter(selectedCharRef.current);
+    engine.setTaunts(TEXT.taunts);
     engineRef.current = engine;
     if (canvasRef.current) {
       engine.attachCanvas(canvasRef.current);
     }
-    engine.selectLevel(pendingLevelRef.current);
+    if (pendingDailyRef.current) {
+      engine.startCustomLevel(pendingDailyRef.current);
+    } else {
+      engine.selectLevel(pendingLevelRef.current);
+    }
     engine.startLoop();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -195,7 +293,7 @@ export default function App() {
       engine.stopLoop();
       engineRef.current = null;
     };
-  }, [screen]);
+  }, [screen, t.dailyRewardEarned]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -203,9 +301,46 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  const todayKey = getTodayDateKey();
+  const dailyAvailable = profile.dailyPlayedDate !== todayKey;
+  const dailyWon = profile.dailyWonDate === todayKey;
+
   const launchLevel = (index: number) => {
+    pendingDailyRef.current = null;
     pendingLevelRef.current = Math.max(0, Math.min(LEVELS.length - 1, index));
+    setLevelClearInfo(null);
     setScreen('PLAYING');
+  };
+
+  const handlePlayDaily = () => {
+    if (!dailyAvailable) {
+      showNotice(t.dailyLockNotice);
+      return;
+    }
+    const dailyLvl = generateDailyChallengeLevel(todayKey);
+    pendingDailyRef.current = dailyLvl;
+    setProfile((prev) => ({
+      ...prev,
+      dailyPlayedDate: todayKey,
+    }));
+    setLevelClearInfo(null);
+    setScreen('PLAYING');
+  };
+
+  const handleExitToLobby = () => {
+    pendingDailyRef.current = null;
+    setLevelClearInfo(null);
+    setScreen('LOBBY');
+  };
+
+  const handleNextLevel = () => {
+    setLevelClearInfo(null);
+    engineRef.current?.nextLevel();
+  };
+
+  const handleReplayLevel = () => {
+    setLevelClearInfo(null);
+    engineRef.current?.replayCurrentLevel();
   };
 
   const handleSkipLevel = () => {
@@ -216,12 +351,21 @@ export default function App() {
       ...prev,
       unlockedLevels: Math.max(prev.unlockedLevels, Math.min(LEVELS.length, currentIdx + 2)),
     }));
+    setLevelClearInfo(null);
     engine.skipLevel();
   };
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
-      rootRef.current?.requestFullscreen?.().catch(() => {});
+      try {
+        await rootRef.current?.requestFullscreen?.();
+        const orient = window.screen.orientation as unknown as {
+          lock?: (o: string) => Promise<void>;
+        };
+        await orient?.lock?.('landscape');
+      } catch {
+        // ignore if unsupported or blocked
+      }
     } else {
       document.exitFullscreen?.().catch(() => {});
     }
@@ -276,13 +420,14 @@ export default function App() {
     showNotice(t.purchaseSuccess);
   };
 
-  const handleUnlockByAd = (characterId: string) => {
+  const handleEarnAdCoins = () => {
+    const now = Date.now();
     setProfile((prev) => ({
       ...prev,
-      unlockedCharacters: Array.from(new Set([...prev.unlockedCharacters, characterId])),
-      selectedCharacter: characterId,
+      coins: prev.coins + AD_COIN_REWARD,
+      lastAdRewardAt: now,
     }));
-    showNotice(t.purchaseSuccess);
+    showNotice(t.adRewardNotice);
   };
 
   const handleResetProgress = () => {
@@ -298,28 +443,78 @@ export default function App() {
     screen === 'WALLET' ||
     screen === 'PROFILE';
 
+  const clearedLevelDef = levelClearInfo
+    ? levelClearInfo.isDaily
+      ? pendingDailyRef.current
+      : LEVELS[levelClearInfo.levelIndex]
+    : null;
+
+  const activeWorldAccent =
+    WORLD_THEMES[snap?.worldId ?? 0]?.accentHex ?? WORLD_THEMES[0].accentHex;
+
+  const hudLevelLabel = snap?.isDaily
+    ? t.dailyTitle
+    : `Level ${(snap?.levelIndex ?? 0) + 1} · ${LEVELS[snap?.levelIndex ?? 0]?.title ?? ''}`;
+
+  const hudTaunt =
+    snap?.lastTaunt || TEXT.taunts[(snap?.levelDeaths ?? 0) % TEXT.taunts.length];
+
+  const hudShareUrl = buildWhatsAppShareUrl(
+    hudLevelLabel,
+    snap?.levelDeaths ?? 0,
+    hudTaunt,
+    formatTime(snap?.levelElapsedSec ?? 0)
+  );
+
+  const clearedShareUrl = levelClearInfo
+    ? buildWhatsAppShareUrl(
+        levelClearInfo.isDaily
+          ? `${t.dailyTitle} (${todayKey})`
+          : `Level ${levelClearInfo.levelIndex + 1} · ${clearedLevelDef?.title ?? ''}`,
+        levelClearInfo.levelDeaths,
+        levelClearInfo.taunt,
+        formatTime(levelClearInfo.levelElapsedSec)
+      )
+    : '';
+
+  const victoryShareUrl = buildWhatsAppShareUrl(
+    t.brand,
+    victoryStats.totalDeaths,
+    victoryStats.taunt,
+    formatTime(victoryStats.totalTimeSec),
+    true
+  );
+
   return (
-    <div ref={rootRef} className="flex h-screen w-screen flex-col overflow-hidden bg-[#10131a] text-[#ece8df]">
+    <div
+      ref={rootRef}
+      className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0e061e] text-[#f4f0ff]"
+    >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {screen === 'LOBBY' && (
           <LobbyLayer
             profile={profile}
-            lang={lang}
+            dailyAvailable={dailyAvailable}
+            dailyWon={dailyWon}
             t={t}
             onNavigate={setScreen}
-            onChangeLang={setLang}
-            onPlayLatest={() => launchLevel(Math.min(profile.unlockedLevels - 1, LEVELS.length - 1))}
+            onPlayLatest={() =>
+              launchLevel(Math.min(profile.unlockedLevels - 1, LEVELS.length - 1))
+            }
+            onPlayDaily={handlePlayDaily}
           />
         )}
 
         {screen === 'LEVEL_SELECT' && (
           <LevelSelectLayer
             profile={profile}
-            lang={lang}
+            dailyAvailable={dailyAvailable}
+            dailyWon={dailyWon}
+            todayKey={todayKey}
             t={t}
             onNavigate={setScreen}
-            onChangeLang={setLang}
             onSelectLevel={launchLevel}
+            onPlayDaily={handlePlayDaily}
           />
         )}
 
@@ -328,20 +523,14 @@ export default function App() {
             profile={profile}
             products={products}
             notice={notice}
-            lang={lang}
             t={t}
             onNavigate={setScreen}
-            onChangeLang={setLang}
             onSelectCharacter={(id) =>
               setProfile((prev) => ({ ...prev, selectedCharacter: id }))
             }
             onBuyCharacterCoins={handleBuyCharacterCoins}
             onBuyProduct={handleInitiatePurchase}
-            onUnlockByAd={handleUnlockByAd}
-            onEarnAdCoins={() => {
-              setProfile((prev) => ({ ...prev, coins: prev.coins + 50 }));
-              showNotice('+50 Coins!');
-            }}
+            onEarnAdCoins={handleEarnAdCoins}
           />
         )}
 
@@ -352,10 +541,8 @@ export default function App() {
             history={billingHistory}
             isNativeBridge={playBilling.isNativeBridge}
             notice={notice}
-            lang={lang}
             t={t}
             onNavigate={setScreen}
-            onChangeLang={setLang}
             onBuyProduct={handleInitiatePurchase}
             onRestorePurchases={handleRestorePurchases}
           />
@@ -364,158 +551,289 @@ export default function App() {
         {screen === 'PROFILE' && (
           <ProfileLayer
             profile={profile}
-            lang={lang}
             t={t}
             onNavigate={setScreen}
-            onChangeLang={setLang}
             onRename={(name) => setProfile((prev) => ({ ...prev, name }))}
             onResetProgress={handleResetProgress}
           />
         )}
 
         {screen === 'PLAYING' && (
-          <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#10131a]">
-            {/* Minimal Floating Gameplay HUD */}
-            <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-4 py-3 sm:px-6">
-              <div className="pointer-events-auto flex items-center gap-2.5 rounded-lg bg-[#10131a]/75 px-3 py-1.5 backdrop-blur-xs">
+          <div className="game-lock relative flex h-full w-full flex-col overflow-hidden bg-[#0e061e]">
+            {/* Minimal Chunky Pixel Gameplay HUD */}
+            <div
+              className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2"
+              style={{
+                paddingTop: 'max(10px, env(safe-area-inset-top))',
+                paddingLeft: 'max(12px, env(safe-area-inset-left))',
+                paddingRight: 'max(12px, env(safe-area-inset-right))',
+              }}
+            >
+              <div className="pointer-events-auto flex items-center gap-2 rounded-xl border-[3px] border-[#4c2d8a] bg-[#14082b]/90 px-2.5 py-1.5 backdrop-blur-xs">
                 <button
-                  onClick={() => setScreen('LOBBY')}
-                  className="rounded p-1 text-[#c6cad4] transition hover:bg-[#232836] hover:text-[#ece8df]"
-                  aria-label="Lobby"
+                  onClick={handleExitToLobby}
+                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
+                  aria-label="Home"
                 >
                   <Home className="h-4 w-4" />
                 </button>
-                <span className="text-xs font-semibold text-[#ece8df] whitespace-nowrap">
-                  {t.levelLabel} {(snap?.levelIndex ?? 0) + 1}
+                <span
+                  style={{ color: snap?.isDaily ? '#ffe600' : activeWorldAccent }}
+                  className="font-pixel text-[10px] font-bold whitespace-nowrap sm:text-xs"
+                >
+                  {snap?.isDaily ? 'DAILY' : `L${(snap?.levelIndex ?? 0) + 1}`}
                 </span>
-                <span className="text-[#4a5164]" aria-hidden="true">
+                {snap?.controlsReversed && (
+                  <span className="rounded bg-[#ff2e54] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                    ⇄
+                  </span>
+                )}
+                <span className="text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                {/* Multi-Tier Jump indicator */}
-                <div className="flex items-center gap-1" title={`${t.jumps} ${snap?.playerPos.jumpCount ?? 0}/${snap?.playerPos.maxJumps ?? 3}`}>
-                  {[0, 1, 2].map((tier) => {
-                    const remaining =
-                      (snap?.playerPos.maxJumps ?? 3) - (snap?.playerPos.jumpCount ?? 0);
-                    return (
-                      <span
-                        key={tier}
-                        className={`h-2 w-2 rounded-xs transition ${
-                          tier < remaining ? 'bg-amber-400' : 'bg-[#323a4f]'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-                <span className="text-[#4a5164]" aria-hidden="true">
+                <span className="font-mono flex items-center gap-1 text-xs font-bold tabular-nums text-[#ff2e54] whitespace-nowrap">
+                  <Skull className="h-3.5 w-3.5" />
+                  <span>{snap?.levelDeaths ?? 0}</span>
+                </span>
+                <span className="text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                <span className="font-mono text-xs tabular-nums text-[#c6cad4]">
-                  {t.deaths}{' '}
-                  <strong className={(snap?.levelDeaths ?? 0) >= 3 ? 'text-amber-300' : 'text-[#ece8df]'}>
-                    {snap?.levelDeaths ?? 0}
-                  </strong>
+                <span className="font-mono text-xs font-bold tabular-nums text-[#f4f0ff] whitespace-nowrap">
+                  {formatTime(snap?.levelElapsedSec ?? 0)}
                 </span>
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg bg-[#10131a]/75 px-2 py-1.5 backdrop-blur-xs">
+              <div className="pointer-events-auto flex items-center gap-1 rounded-xl border-[3px] border-[#4c2d8a] bg-[#14082b]/90 px-1.5 py-1.5 backdrop-blur-xs">
                 {(snap?.levelDeaths ?? 0) >= 3 &&
+                  (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
+                    <a
+                      href={hudShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => retroAudio.click()}
+                      aria-label={t.shareWhatsApp}
+                      title={t.shareWhatsApp}
+                      className="mr-1 flex items-center gap-1 rounded-lg border-2 border-[#25d366] bg-[#123d23] px-2 py-1 text-[10px] font-bold text-[#8cffb4] whitespace-nowrap transition hover:bg-[#1a5631]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                {(snap?.levelDeaths ?? 0) >= 3 &&
+                  !snap?.isDaily &&
                   (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
                     <button
                       onClick={handleSkipLevel}
-                      className="mr-1 flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1 text-xs font-semibold text-[#14171f] transition hover:bg-amber-400 whitespace-nowrap"
+                      className="arcade-btn-green mr-1 flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap sm:text-xs"
                     >
                       <FastForward className="h-3.5 w-3.5" />
-                      {t.skipLevel}
+                      <span>{t.skipLevel}</span>
                     </button>
                   )}
                 <button
                   onClick={() => engineRef.current?.toggleMute()}
-                  className="rounded p-1.5 text-[#c6cad4] transition hover:bg-[#232836] hover:text-[#ece8df]"
+                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Toggle Sound"
                 >
-                  {snap?.muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4" />}
+                  {snap?.muted ? (
+                    <VolumeX className="h-4 w-4 text-[#ff2e54]" />
+                  ) : (
+                    <Volume2 className="h-4 w-4 text-[#39ff14]" />
+                  )}
                 </button>
                 <button
                   onClick={() => engineRef.current?.restartLevel()}
-                  className="rounded p-1.5 text-[#c6cad4] transition hover:bg-[#232836] hover:text-[#ece8df]"
+                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Restart"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
                 <button
                   onClick={toggleFullscreen}
-                  className="rounded p-1.5 text-[#c6cad4] transition hover:bg-[#232836] hover:text-[#ece8df]"
+                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Fullscreen"
                 >
-                  {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  {isFullscreen ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
                 </button>
               </div>
             </div>
 
-            <main className="flex h-full w-full items-center justify-center overflow-hidden bg-[#10131a] p-2">
+            {/* Auto-Scaling Fullscreen Pixel Canvas */}
+            <main className="game-lock flex h-full w-full items-center justify-center overflow-hidden bg-[#0e061e] p-1 sm:p-2">
               <canvas
                 ref={canvasRef}
                 width={640}
                 height={384}
-                className="pixelated block aspect-[5/3] h-auto max-h-full w-[min(100%,calc(100vh*5/3))] max-w-full select-none rounded-md bg-[#1b1f2c] shadow-2xl"
+                style={{ borderColor: activeWorldAccent }}
+                className="pixelated block aspect-[5/3] h-auto max-h-full w-[min(100vw,calc(100dvh*5/3))] max-w-full rounded-md border-[3px] bg-[#140829] shadow-[0_0_40px_-10px_rgba(57,255,20,0.3)]"
               />
             </main>
 
-            <VirtualControls
-              jumpLabel={t.jumpBtn}
-              onMoveX={(axis) => engineRef.current?.setVirtualMoveX(axis)}
-              onJumpPress={() => engineRef.current?.pressVirtualJump()}
-              onJumpRelease={() => engineRef.current?.releaseVirtualJump()}
-            />
+            {!levelClearInfo && (
+              <VirtualControls
+                jumpLabel={t.jumpBtn}
+                onMoveX={(axis) => engineRef.current?.setVirtualMoveX(axis)}
+                onJumpPress={() => engineRef.current?.pressVirtualJump()}
+                onJumpRelease={() => engineRef.current?.releaseVirtualJump()}
+              />
+            )}
+
+            {levelClearInfo && clearedLevelDef && (
+              <LevelClearModal
+                levelNumber={levelClearInfo.levelIndex + 1}
+                levelName={
+                  levelClearInfo.isDaily
+                    ? `${t.dailyTitle} · ${todayKey}`
+                    : clearedLevelDef.title
+                }
+                levelDeaths={levelClearInfo.levelDeaths}
+                levelElapsedSec={levelClearInfo.levelElapsedSec}
+                taunt={levelClearInfo.taunt}
+                isDaily={levelClearInfo.isDaily}
+                dailyRewardCoins={levelClearInfo.dailyRewardCoins}
+                shareUrl={clearedShareUrl}
+                t={t}
+                onNextLevel={handleNextLevel}
+                onReplay={handleReplayLevel}
+                onHome={handleExitToLobby}
+              />
+            )}
+
+            <RotatePrompt t={t} />
           </div>
         )}
 
         {screen === 'VICTORY' && (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-[#10131a] px-6 text-center">
-            <p className="text-xs font-medium text-amber-400">{t.victoryKicker}</p>
-            <h1 className="mt-2 text-4xl font-bold text-[#ece8df] sm:text-5xl">{t.victoryTitle}</h1>
-            <p className="mt-3 font-mono text-sm tabular-nums text-[#a8adb8]">
-              {t.coins}: {profile.coins} · {t.deaths}: {profile.totalDeaths}
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <button
-                onClick={() => launchLevel(0)}
-                className="rounded-lg bg-amber-500 px-6 py-2.5 text-sm font-semibold text-[#14171f] transition hover:bg-amber-400"
-              >
-                {t.playAgain}
-              </button>
-              <button
-                onClick={() => setScreen('LEVEL_SELECT')}
-                className="rounded-lg border border-[#323a4f] bg-[#161a24] px-6 py-2.5 text-sm font-medium text-[#ece8df] transition hover:bg-[#1f2432]"
-              >
-                {t.navLevels}
-              </button>
-              <button
-                onClick={() => setScreen('LOBBY')}
-                className="rounded-lg border border-[#323a4f] bg-[#161a24] px-6 py-2.5 text-sm font-medium text-[#ece8df] transition hover:bg-[#1f2432]"
-              >
-                {t.backToLobby}
-              </button>
+          <div className="arcade-grid-bg flex h-full w-full flex-col items-center justify-center overflow-y-auto px-4 py-8 text-center">
+            <div className="arcade-card-neon animate-pop-in w-full max-w-lg rounded-2xl p-6 sm:p-9">
+              <div className="mx-auto flex h-16 w-16 animate-float items-center justify-center rounded-xl border-[3px] border-[#39ff14] bg-[#0e061e] text-[#39ff14] shadow-[0_0_32px_-4px_rgba(57,255,20,0.75)] sm:h-20 sm:w-20">
+                <Trophy className="h-9 w-9 sm:h-10 sm:w-10" />
+              </div>
+
+              <p className="font-body mt-4 text-xs font-bold text-[#ff2e54] sm:text-sm">
+                {t.victoryKicker}
+              </p>
+              <h1 className="font-pixel mt-2 text-2xl font-bold leading-snug text-[#39ff14] drop-shadow-[4px_4px_0_#ff2e54] sm:text-3xl">
+                {t.victoryTitle}
+              </h1>
+              <p className="font-body mt-2 text-sm text-[#e9d5ff]">{t.victorySubtitle}</p>
+
+              <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="rounded-xl border-[3px] border-[#39ff14] bg-[#0e061e] p-3">
+                  <div className="font-body flex items-center justify-center gap-1 text-[11px] font-bold text-[#a9ff99]">
+                    <Trophy className="h-3.5 w-3.5 text-[#39ff14]" />
+                    <span>{t.levelsClearedLabel}</span>
+                  </div>
+                  <div className="font-pixel mt-2 text-base font-bold tabular-nums text-white sm:text-lg">
+                    {victoryStats.levelsCleared}/{LEVELS.length}
+                  </div>
+                </div>
+                <div className="rounded-xl border-[3px] border-[#ff2e54] bg-[#0e061e] p-3">
+                  <div className="font-body flex items-center justify-center gap-1 text-[11px] font-bold text-[#ff9eb0]">
+                    <Skull className="h-3.5 w-3.5 text-[#ff2e54]" />
+                    <span>{t.deaths}</span>
+                  </div>
+                  <div className="font-pixel mt-2 text-base font-bold tabular-nums text-white sm:text-lg">
+                    {victoryStats.totalDeaths}
+                  </div>
+                </div>
+                <div className="rounded-xl border-[3px] border-[#7c4dff] bg-[#0e061e] p-3">
+                  <div className="font-body flex items-center justify-center gap-1 text-[11px] font-bold text-[#d8b4fe]">
+                    <Clock className="h-3.5 w-3.5 text-[#d8b4fe]" />
+                    <span>{t.timeLabel}</span>
+                  </div>
+                  <div className="font-pixel mt-2 text-sm font-bold tabular-nums text-white sm:text-base">
+                    {formatTime(victoryStats.totalTimeSec)}
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-4 rounded-xl border-2 border-[#4c2d8a] bg-[#14082b] px-4 py-2.5 text-xs font-bold italic text-[#ffe600]">
+                &ldquo;{victoryStats.taunt}&rdquo;
+              </p>
+
+              <div className="mt-5 flex flex-col gap-3">
+                <button
+                  onClick={() => launchLevel(0)}
+                  className="arcade-btn-green w-full rounded-xl px-6 py-4 text-sm font-extrabold"
+                >
+                  <span className="font-pixel text-xs sm:text-sm">{t.playAgain}</span>
+                </button>
+                <a
+                  href={victoryShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => retroAudio.click()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border-[3px] border-[#25d366] bg-[#123d23] px-5 py-3 text-sm font-bold text-[#8cffb4] shadow-[0_4px_0_#0a2414] transition hover:-translate-y-0.5 hover:bg-[#1a5631] active:translate-y-0.5"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span className="font-body">{t.shareWhatsApp}</span>
+                </a>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setScreen('LEVEL_SELECT')}
+                    className="arcade-btn-purple rounded-xl px-4 py-3.5 text-sm font-bold"
+                  >
+                    <span className="font-body">{t.navLevels}</span>
+                  </button>
+                  <button
+                    onClick={handleExitToLobby}
+                    className="arcade-btn-red rounded-xl px-4 py-3.5 text-sm font-bold"
+                  >
+                    <span className="font-body">{t.backToLobby}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Compact Mobile Navigation Bar for Menu Screens */}
+      {/* Chunky Mobile Bottom Navigation Bar */}
       {showMobileBottomNav && (
-        <nav className="grid h-14 shrink-0 grid-cols-5 border-t border-[#232836] bg-[#151822] text-[10px] font-medium md:hidden">
-          <MobileTab active={screen === 'LOBBY'} icon={<Home className="h-4 w-4" />} label={t.navLobby} onClick={() => setScreen('LOBBY')} />
-          <MobileTab active={screen === 'LEVEL_SELECT'} icon={<Grid2X2 className="h-4 w-4" />} label={t.navLevels} onClick={() => setScreen('LEVEL_SELECT')} />
-          <MobileTab active={screen === 'SHOP'} icon={<ShoppingBag className="h-4 w-4" />} label={t.navShop} onClick={() => setScreen('SHOP')} />
-          <MobileTab active={screen === 'WALLET'} icon={<Wallet className="h-4 w-4" />} label={t.navWallet} onClick={() => setScreen('WALLET')} />
-          <MobileTab active={screen === 'PROFILE'} icon={<User className="h-4 w-4" />} label={t.navProfile} onClick={() => setScreen('PROFILE')} />
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 grid h-16 shrink-0 grid-cols-5 border-t-[3px] border-[#4c2d8a] bg-[#14082b]/95 text-[10px] font-bold backdrop-blur-sm md:hidden"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <MobileTab
+            active={screen === 'LOBBY'}
+            icon={<Home className="h-5 w-5" />}
+            label={t.navLobby}
+            onClick={() => setScreen('LOBBY')}
+          />
+          <MobileTab
+            active={screen === 'LEVEL_SELECT'}
+            icon={<Grid2X2 className="h-5 w-5" />}
+            label={t.navLevels}
+            onClick={() => setScreen('LEVEL_SELECT')}
+          />
+          <MobileTab
+            active={screen === 'SHOP'}
+            icon={<ShoppingBag className="h-5 w-5" />}
+            label={t.navShop}
+            onClick={() => setScreen('SHOP')}
+          />
+          <MobileTab
+            active={screen === 'WALLET'}
+            icon={<Wallet className="h-5 w-5" />}
+            label={t.navWallet}
+            onClick={() => setScreen('WALLET')}
+          />
+          <MobileTab
+            active={screen === 'PROFILE'}
+            icon={<User className="h-5 w-5" />}
+            label={t.navProfile}
+            onClick={() => setScreen('PROFILE')}
+          />
         </nav>
       )}
 
       {/* Play Billing Sandbox Modal */}
       <BillingModal
         product={pendingProduct}
-        lang={lang}
         t={t}
         onRespond={handleSandboxResponse}
         onClose={() => setPendingProduct(null)}
@@ -532,11 +850,11 @@ const MobileTab: React.FC<{
 }> = ({ active, icon, label, onClick }) => (
   <button
     onClick={onClick}
-    className={`flex flex-col items-center justify-center gap-0.5 transition ${
-      active ? 'text-amber-400' : 'text-[#8f96a6]'
+    className={`font-body flex flex-col items-center justify-center gap-0.5 transition ${
+      active ? 'text-[#39ff14]' : 'text-[#c4b5fd]'
     }`}
   >
     {icon}
-    <span className="truncate">{label}</span>
+    <span className="max-w-full truncate px-1">{label}</span>
   </button>
 );

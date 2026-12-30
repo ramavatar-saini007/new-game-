@@ -3,25 +3,21 @@ import { RotateCcw, Save } from 'lucide-react';
 import { TopNav } from './TopNav';
 import { getCharacterById, type AppScreenState, type PlayerProfile } from '../game/store';
 import { LEVELS } from '../game/levels';
-import type { Lang, Translations } from '../i18n/translations';
+import type { Translations } from '../i18n/translations';
 import { CharacterPreview } from './CharacterPreview';
 
 interface ProfileLayerProps {
   profile: PlayerProfile;
-  lang: Lang;
   t: Translations;
   onNavigate: (next: AppScreenState) => void;
-  onChangeLang: (lang: Lang) => void;
   onRename: (name: string) => void;
   onResetProgress: () => void;
 }
 
 export const ProfileLayer: React.FC<ProfileLayerProps> = ({
   profile,
-  lang,
   t,
   onNavigate,
-  onChangeLang,
   onRename,
   onResetProgress,
 }) => {
@@ -37,59 +33,65 @@ export const ProfileLayer: React.FC<ProfileLayerProps> = ({
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#10131a] text-[#ece8df]">
-      <TopNav
-        screen="PROFILE"
-        lang={lang}
-        t={t}
-        onNavigate={onNavigate}
-        onChangeLang={onChangeLang}
-      />
+    <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
+      <TopNav screen="PROFILE" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-8 overflow-y-auto px-5 py-8 sm:px-8">
-        <div className="flex flex-col items-center gap-6 rounded-xl border border-[#262c3d] bg-[#161a24] p-6 sm:flex-row sm:p-8">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border border-[#2d3345] bg-[#10131a]">
-            <CharacterPreview character={hero} size={64} />
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-20 sm:justify-center sm:gap-7 sm:px-8 sm:py-8 md:pb-8">
+        <div className="flex flex-col gap-1 border-b-[3px] border-[#4c2d8a] pb-4">
+          <h1 className="font-pixel text-xl font-bold text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">
+            {t.profileTitle}
+          </h1>
+          <p className="font-body text-xs font-semibold text-[#d8b4fe]">
+            {t.profileActiveHero}: {t.charNames[hero.id] ?? hero.nameEn}
+          </p>
+        </div>
+
+        <div className="arcade-card flex flex-col items-center gap-6 rounded-2xl p-6 sm:flex-row sm:p-8">
+          <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border-[3px] border-[#39ff14] bg-[#0e061e]">
+            <div className="animate-float">
+              <CharacterPreview character={hero} size={72} />
+            </div>
           </div>
           <form onSubmit={handleSave} className="w-full space-y-3">
-            <label className="block text-xs text-[#9ea5b4]">{t.profileNameLabel}</label>
-            <div className="flex gap-2">
+            <label className="font-body block text-xs font-bold text-[#c4b5fd]">
+              {t.profileNameLabel}
+            </label>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <input
                 type="text"
                 maxLength={24}
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
-                className="flex-1 rounded-lg border border-[#323a4f] bg-[#10131a] px-3 py-2 text-sm text-[#ece8df] focus:border-amber-400 focus:outline-none"
+                className="font-body flex-1 rounded-xl border-[3px] border-[#4c2d8a] bg-[#0e061e] px-4 py-3 text-sm font-bold text-white focus:border-[#39ff14] focus:outline-none"
               />
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-[#14171f] transition hover:bg-amber-400 whitespace-nowrap"
+                className="arcade-btn-green flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs font-extrabold whitespace-nowrap"
               >
-                <Save className="h-3.5 w-3.5" />
-                {savedMsg ? t.profileSaved : t.profileSave}
+                <Save className="h-4 w-4" />
+                <span className="font-body">{savedMsg ? t.profileSaved : t.profileSave}</span>
               </button>
             </div>
-            <p className="text-xs text-[#8f96a6]">
-              {t.profileActiveHero}: {t.charNames[hero.id] ?? hero.nameEn}
-            </p>
           </form>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label={t.deaths} value={String(profile.totalDeaths)} />
-          <Stat label={t.cleared} value={`${profile.clearedLevels.length}/${LEVELS.length}`} />
-          <Stat label={t.navLevels} value={`${profile.unlockedLevels}/${LEVELS.length}`} />
-          <Stat label={t.navShop} value={`${profile.unlockedCharacters.length}/4`} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          <Stat label={t.deaths} value={String(profile.totalDeaths)} accent="text-[#ff2e54]" />
+          <Stat label={t.cleared} value={`${profile.clearedLevels.length}/${LEVELS.length}`} accent="text-[#39ff14]" />
+          <Stat label={t.navLevels} value={`${profile.unlockedLevels}/${LEVELS.length}`} accent="text-[#d8b4fe]" />
+          <Stat label={t.coins} value={String(profile.coins)} accent="text-[#39ff14]" />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#232836] pt-6">
-          <span className="text-xs text-[#8f96a6]">{t.profileResetHint}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-[3px] border-[#4c2d8a] pt-5">
+          <span className="font-body text-xs font-semibold text-[#c4b5fd]">
+            {t.profileResetHint}
+          </span>
           <button
             onClick={onResetProgress}
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+            className="arcade-btn-red flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t.profileReset}
+            <RotateCcw className="h-4 w-4" />
+            <span className="font-body">{t.profileReset}</span>
           </button>
         </div>
       </main>
@@ -97,9 +99,15 @@ export const ProfileLayer: React.FC<ProfileLayerProps> = ({
   );
 };
 
-const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="rounded-xl border border-[#262c3d] bg-[#161a24] p-4">
-    <div className="text-xs text-[#9ea5b4]">{label}</div>
-    <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#ece8df]">{value}</div>
+const Stat: React.FC<{ label: string; value: string; accent: string }> = ({
+  label,
+  value,
+  accent,
+}) => (
+  <div className="arcade-card rounded-xl p-4 text-center sm:p-5">
+    <div className="font-body text-xs font-bold text-[#c4b5fd]">{label}</div>
+    <div className={`font-pixel mt-2 text-lg font-bold tabular-nums ${accent}`}>
+      {value}
+    </div>
   </div>
 );

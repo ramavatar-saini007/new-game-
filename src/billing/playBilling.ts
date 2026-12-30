@@ -8,12 +8,8 @@ export type ProductType = 'inapp_non_consumable' | 'inapp_consumable';
 export interface InAppProduct {
   productId: string;
   type: ProductType;
-  titleHi: string;
-  titleHinglish: string;
-  titleEn: string;
-  descHi: string;
-  descHinglish: string;
-  descEn: string;
+  title: string;
+  desc: string;
   formattedPrice: string;
   priceAmountMicros: number;
   currency: string;
@@ -53,12 +49,8 @@ export const IN_APP_PRODUCTS: InAppProduct[] = [
   {
     productId: 'coins_pack_small',
     type: 'inapp_consumable',
-    titleHi: '250 कॉइन्स पैक',
-    titleHinglish: '250 Coins Pack',
-    titleEn: '250 Coins Pack',
-    descHi: 'कैरेक्टर अनलॉक करने के लिए छोटे कॉइन पैक।',
-    descHinglish: 'Characters unlock karne ke liye starter coin pack.',
-    descEn: 'Starter coin bundle for character unlocks.',
+    title: '250 Coins Pack',
+    desc: 'Starter coin stash for unlocking a new hero.',
     formattedPrice: '₹29',
     priceAmountMicros: 29_000_000,
     currency: 'INR',
@@ -67,54 +59,48 @@ export const IN_APP_PRODUCTS: InAppProduct[] = [
   {
     productId: 'coins_pack_large',
     type: 'inapp_consumable',
-    titleHi: '750 कॉइन्स पैक',
-    titleHinglish: '750 Coins Pack',
-    titleEn: '750 Coins Pack',
-    descHi: 'सभी प्रीमियम कैरेक्टर्स के लिए सबसे बढ़िया कॉइन बंडल।',
-    descHinglish: 'Best value coin bundle sabhi characters ke liye.',
-    descEn: 'Best value coin bundle for the full roster.',
+    title: '750 Coins Pack',
+    desc: 'Best value bundle for the whole squad.',
     formattedPrice: '₹79',
     priceAmountMicros: 79_000_000,
     currency: 'INR',
     grantsCoins: 750,
   },
   {
+    productId: 'char_shadow',
+    type: 'inapp_non_consumable',
+    title: 'Shadow Ninja',
+    desc: 'Permanently unlock Shadow Ninja. Still dies to spikes.',
+    formattedPrice: '₹39',
+    priceAmountMicros: 39_000_000,
+    currency: 'INR',
+    unlocksCharacterId: 'shadow',
+  },
+  {
     productId: 'char_scout',
     type: 'inapp_non_consumable',
-    titleHi: 'फ़ॉरेस्ट स्काउट',
-    titleHinglish: 'Forest Scout',
-    titleEn: 'Forest Scout',
-    descHi: 'सीधे फ़ॉरेस्ट स्काउट कैरेक्टर को अनलॉक करें।',
-    descHinglish: 'Direct Forest Scout character unlock karo.',
-    descEn: 'Permanently unlock the Forest Scout hero.',
-    formattedPrice: '₹49',
-    priceAmountMicros: 49_000_000,
+    title: 'Forest Scout',
+    desc: 'Permanently unlock Forest Scout. Fresh green cape included.',
+    formattedPrice: '₹79',
+    priceAmountMicros: 79_000_000,
     currency: 'INR',
     unlocksCharacterId: 'scout',
   },
   {
     productId: 'char_champion',
     type: 'inapp_non_consumable',
-    titleHi: 'गोल्डन चैंपियन',
-    titleHinglish: 'Golden Champion',
-    titleEn: 'Golden Champion',
-    descHi: 'गोल्डन चैंपियन कैरेक्टर स्थायी रूप से अनलॉक करें।',
-    descHinglish: 'Golden Champion hamesha ke liye unlock karo.',
-    descEn: 'Permanently unlock the Golden Champion hero.',
-    formattedPrice: '₹99',
-    priceAmountMicros: 99_000_000,
+    title: 'Golden Champion',
+    desc: 'Permanently unlock Golden Champion. Shiny regrets only.',
+    formattedPrice: '₹149',
+    priceAmountMicros: 149_000_000,
     currency: 'INR',
     unlocksCharacterId: 'champion',
   },
   {
     productId: 'unlock_all_levels',
     type: 'inapp_non_consumable',
-    titleHi: 'सभी लेवल अनलॉक',
-    titleHinglish: 'Unlock All Levels',
-    titleEn: 'Unlock All Levels',
-    descHi: 'बिना इंतज़ार के चारों स्तर तुरंत खोलें।',
-    descHinglish: 'Bina wait kiye saare 4 levels turant kholo.',
-    descEn: 'Instantly unlock all 4 rage-bait stages.',
+    title: 'Unlock All 20 Levels',
+    desc: 'Skip the grind and unlock all 4 worlds right now.',
     formattedPrice: '₹149',
     priceAmountMicros: 149_000_000,
     currency: 'INR',
@@ -122,7 +108,7 @@ export const IN_APP_PRODUCTS: InAppProduct[] = [
   },
 ];
 
-const HISTORY_KEY = 'pixel_bait_billing_history_v1';
+const HISTORY_KEY = 'bewafa_floor_billing_history_v1';
 
 export class PlayBillingService {
   private listeners = new Set<(purchase: BillingPurchase) => void>();
@@ -174,8 +160,6 @@ export class PlayBillingService {
     return this.products.find((p) => p.productId === productId);
   }
 
-  // Called in native mode directly; in browser sandbox mode the UI shows a confirmation sheet
-  // that invokes simulatePurchaseResponse(productId, responseCode).
   launchNativeFlowIfAvailable(productId: string): boolean {
     if (this.isNativeBridge && window.AndroidPlayBilling?.launchBillingFlow) {
       window.AndroidPlayBilling.launchBillingFlow(productId);

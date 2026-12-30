@@ -5,9 +5,29 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
+    width: 100%;
     margin: 0;
     padding: 0;
-    font-family: "Outfit", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: "Silkscreen", "Noto Sans Devanagari", ui-sans-serif, sans-serif;
+    background-color: #0e061e;
+    color: #f4f0ff;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+
+  .font-pixel {
+    font-family: "Press Start 2P", "Silkscreen", "Noto Sans Devanagari", sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-body {
+    font-family: "Noto Sans Devanagari", "Silkscreen", ui-sans-serif, sans-serif;
   }
 
   .font-mono {
@@ -18,6 +38,268 @@
     image-rendering: pixelated;
     image-rendering: crisp-edges;
   }
+
+  .game-lock {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+}
+
+/* Deep Purple Pixel-Art Background with Neon Green & Red Glow */
+.arcade-grid-bg {
+  background-color: #0e061e;
+  background-image:
+    radial-gradient(circle at 16% 12%, rgba(57, 255, 20, 0.14), transparent 34%),
+    radial-gradient(circle at 86% 10%, rgba(255, 46, 84, 0.17), transparent 34%),
+    radial-gradient(circle at 50% 92%, rgba(124, 58, 237, 0.24), transparent 46%),
+    linear-gradient(rgba(167, 139, 250, 0.08) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(167, 139, 250, 0.08) 2px, transparent 2px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* Chunky Pixel Card */
+.arcade-card {
+  background: linear-gradient(180deg, #211142 0%, #15092d 100%);
+  border: 3px solid #4c2d8a;
+  box-shadow: 0 6px 0 #070212, 0 0 28px -12px rgba(124, 58, 237, 0.65);
+}
+
+.arcade-card-neon {
+  background: linear-gradient(180deg, #24124a 0%, #14082b 100%);
+  border: 3px solid #39ff14;
+  box-shadow: 0 6px 0 #070212, 0 0 28px -8px rgba(57, 255, 20, 0.45);
+}
+
+.arcade-card-red {
+  background: linear-gradient(180deg, #2b1035 0%, #160720 100%);
+  border: 3px solid #ff2e54;
+  box-shadow: 0 6px 0 #070212, 0 0 28px -8px rgba(255, 46, 84, 0.45);
+}
+
+/* Chunky Pixel Buttons */
+.arcade-btn-green {
+  background: #39ff14;
+  color: #0b0417;
+  border: 3px solid #d9ffd1;
+  box-shadow: 0 5px 0 #15803d, 0 10px 26px -6px rgba(57, 255, 20, 0.6);
+  transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
+}
+
+.arcade-btn-green:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.arcade-btn-green:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #15803d, 0 4px 12px -4px rgba(57, 255, 20, 0.45);
+}
+
+.arcade-btn-red {
+  background: #ff2e54;
+  color: #ffffff;
+  border: 3px solid #ffc2ce;
+  box-shadow: 0 5px 0 #881337, 0 10px 24px -6px rgba(255, 46, 84, 0.6);
+  transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
+}
+
+.arcade-btn-red:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.arcade-btn-red:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #881337, 0 4px 12px -4px rgba(255, 46, 84, 0.45);
+}
+
+.arcade-btn-purple {
+  background: #2b1557;
+  color: #f4f0ff;
+  border: 3px solid #7c4dff;
+  box-shadow: 0 4px 0 #0b0417;
+  transition: transform 90ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.arcade-btn-purple:hover:not(:disabled) {
+  background: #371c6e;
+  border-color: #39ff14;
+}
+
+.arcade-btn-purple:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0b0417;
+}
+
+/* Pixel Tile Texture for the Falling Floor Lobby Animation */
+.pixel-tile-green {
+  background:
+    linear-gradient(180deg, #39ff14 0%, #39ff14 26%, #2e185b 26%, #2e185b 100%);
+  border: 2px solid #0b0417;
+  box-shadow: inset 0 -4px 0 #1b0d38, inset 2px 0 0 rgba(255, 255, 255, 0.25);
+}
+
+.pixel-tile-red {
+  background:
+    linear-gradient(180deg, #ff2e54 0%, #ff2e54 26%, #3f133b 26%, #3f133b 100%);
+  border: 2px solid #0b0417;
+  box-shadow: inset 0 -4px 0 #210722, inset 2px 0 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Lobby Sliding & Falling Floor Animations */
+@keyframes floorDropA {
+  0%, 34% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(-3px, -2px) rotate(-3deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(3px, 0px) rotate(3deg);
+    opacity: 1;
+  }
+  62% {
+    transform: translate(0px, 56px) rotate(12deg);
+    opacity: 0;
+  }
+  72% {
+    transform: translate(0px, -16px) rotate(0deg);
+    opacity: 0;
+  }
+  84%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes floorSlideX {
+  0%, 28% {
+    transform: translateX(0px);
+    opacity: 1;
+  }
+  46% {
+    transform: translateX(24px);
+    opacity: 0.9;
+  }
+  60% {
+    transform: translateX(24px) translateY(48px) rotate(-8deg);
+    opacity: 0;
+  }
+  76% {
+    transform: translateX(0px) translateY(-10px);
+    opacity: 0;
+  }
+  90%, 100% {
+    transform: translateX(0px) translateY(0px);
+    opacity: 1;
+  }
+}
+
+@keyframes floorDropB {
+  0%, 18% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+  24% {
+    transform: translate(4px, 0px) rotate(4deg);
+    opacity: 1;
+  }
+  42% {
+    transform: translate(-12px, 54px) rotate(-14deg);
+    opacity: 0;
+  }
+  58% {
+    transform: translate(0px, -12px) rotate(0deg);
+    opacity: 0;
+  }
+  74%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes titleHop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes rotatePhone {
+  0%, 20% {
+    transform: rotate(0deg);
+  }
+  55%, 80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-floor-a {
+  animation: floorDropA 3.4s cubic-bezier(0.32, 0, 0.67, 0) infinite;
+}
+
+.animate-floor-slide {
+  animation: floorSlideX 3.8s ease-in-out infinite;
+}
+
+.animate-floor-b {
+  animation: floorDropB 3.1s cubic-bezier(0.32, 0, 0.67, 0) infinite;
+}
+
+.animate-title-hop {
+  animation: titleHop 2.2s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: floatSlow 2.4s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: popIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-rotate-phone {
+  animation: rotatePhone 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-floor-a,
+  .animate-floor-slide,
+  .animate-floor-b,
+  .animate-title-hop,
+  .animate-float,
+  .animate-pop-in,
+  .animate-rotate-phone {
+    animation: none;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -25,12 +307,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0b0417;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(212, 196, 168, 0.22);
-  border-radius: 3px;
+  background: #4c2d8a;
+  border-radius: 0;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 196, 168, 0.38);
+  background: #39ff14;
 }

@@ -1,12 +1,12 @@
 import React from 'react';
-import { Coins, CreditCard, RefreshCw, Check, Lock } from 'lucide-react';
+import { Check, Coins, CreditCard, Lock, RefreshCw } from 'lucide-react';
 import { TopNav } from './TopNav';
 import {
   type BillingPurchase,
   type InAppProduct,
 } from '../billing/playBilling';
 import type { AppScreenState, PlayerProfile } from '../game/store';
-import type { Lang, Translations } from '../i18n/translations';
+import type { Translations } from '../i18n/translations';
 import { LEVELS } from '../game/levels';
 
 interface WalletLayerProps {
@@ -15,10 +15,8 @@ interface WalletLayerProps {
   history: BillingPurchase[];
   isNativeBridge: boolean;
   notice: string;
-  lang: Lang;
   t: Translations;
   onNavigate: (next: AppScreenState) => void;
-  onChangeLang: (lang: Lang) => void;
   onBuyProduct: (product: InAppProduct) => void;
   onRestorePurchases: () => void;
 }
@@ -29,10 +27,8 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
   history,
   isNativeBridge,
   notice,
-  lang,
   t,
   onNavigate,
-  onChangeLang,
   onBuyProduct,
   onRestorePurchases,
 }) => {
@@ -40,99 +36,95 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
     (p) => p.grantsCoins || p.unlocksAllLevels
   );
 
-  const getProductLabel = (p: InAppProduct) => ({
-    title: lang === 'hi' ? p.titleHi : lang === 'hinglish' ? p.titleHinglish : p.titleEn,
-    desc: lang === 'hi' ? p.descHi : lang === 'hinglish' ? p.descHinglish : p.descEn,
-  });
-
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#10131a] text-[#ece8df]">
-      <TopNav
-        screen="WALLET"
-        lang={lang}
-        t={t}
-        onNavigate={onNavigate}
-        onChangeLang={onChangeLang}
-      />
+    <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
+      <TopNav screen="WALLET" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 overflow-y-auto px-5 py-8 sm:px-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-20 sm:gap-8 sm:px-8 sm:py-8 md:pb-8">
         {/* Balance Header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-[#232836] pb-6 sm:flex-row sm:items-end">
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-amber-400">
+        <div className="flex flex-col justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-6 sm:flex-row sm:items-end">
+          <div className="min-w-0 space-y-1.5">
+            <p className="font-body text-xs font-bold text-[#ff2e54]">
               {isNativeBridge ? t.billingModeNative : t.billingModeSandbox}
             </p>
-            <h1 className="text-2xl font-bold tracking-tight text-[#ece8df] sm:text-3xl">
+            <h1 className="font-pixel text-xl font-bold text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">
               {t.walletTitle}
             </h1>
-            <p className="max-w-xl text-xs leading-relaxed text-[#9ea5b4]">
-              {t.walletSandboxNote}
+            <p className="font-body max-w-xl text-xs font-semibold leading-relaxed text-[#d8b4fe]">
+              {t.coinEarnRule} {t.walletSandboxNote}
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="rounded-xl border border-[#282e3f] bg-[#161a24] px-5 py-3">
-              <div className="text-[11px] text-[#9ea5b4]">{t.walletBalance}</div>
-              <div className="mt-0.5 flex items-center gap-2 font-mono text-2xl font-bold tabular-nums text-amber-300">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="arcade-card-neon rounded-xl px-5 py-3">
+              <div className="font-body text-[11px] font-bold text-[#a9ff99]">
+                {t.walletBalance}
+              </div>
+              <div className="font-pixel mt-1 flex items-center gap-2 text-lg font-bold tabular-nums text-[#39ff14]">
                 <Coins className="h-5 w-5" />
-                {profile.coins}
+                <span>{profile.coins}</span>
               </div>
             </div>
             <button
               onClick={onRestorePurchases}
-              className="flex items-center gap-2 rounded-lg border border-[#323a4f] bg-[#171b26] px-4 py-2.5 text-xs font-medium text-[#d6d9e0] transition hover:border-amber-500/40 whitespace-nowrap"
+              className="arcade-btn-purple flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-bold whitespace-nowrap"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {t.walletRestore}
+              <RefreshCw className="h-4 w-4 text-[#39ff14]" />
+              <span className="font-body">{t.walletRestore}</span>
             </button>
           </div>
         </div>
 
         {notice && (
-          <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200">
+          <div className="animate-pop-in rounded-xl border-[3px] border-[#39ff14] bg-[#132917] px-4 py-3 text-xs font-bold text-[#b8ffab]">
             {notice}
           </div>
         )}
 
         {/* In-App Products Grid */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold text-[#ece8df]">{t.walletPacksTitle}</h2>
+          <h2 className="font-body text-sm font-bold text-white">{t.walletPacksTitle}</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {walletProducts.map((p) => {
-              const { title, desc } = getProductLabel(p);
               const ownedAllLevels =
                 Boolean(p.unlocksAllLevels) && profile.unlockedLevels >= LEVELS.length;
 
               return (
                 <div
                   key={p.productId}
-                  className="flex flex-col justify-between gap-5 rounded-xl border border-[#262c3d] bg-[#161a24] p-5"
+                  className={`${
+                    p.unlocksAllLevels ? 'arcade-card-red' : 'arcade-card'
+                  } flex flex-col justify-between gap-5 rounded-2xl p-5`}
                 >
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] text-[#8f96a6]">{p.productId}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-mono text-[11px] font-bold text-[#c4b5fd]">
+                        {p.productId}
+                      </span>
                       {p.unlocksAllLevels ? (
-                        <Lock className="h-4 w-4 text-amber-400" />
+                        <Lock className="h-5 w-5 shrink-0 text-[#ff2e54]" />
                       ) : (
-                        <Coins className="h-4 w-4 text-amber-400" />
+                        <Coins className="h-5 w-5 shrink-0 text-[#39ff14]" />
                       )}
                     </div>
-                    <h3 className="text-base font-semibold text-[#ece8df]">{title}</h3>
-                    <p className="text-xs leading-relaxed text-[#9ea5b4]">{desc}</p>
+                    <h3 className="font-body text-base font-bold text-white">{p.title}</h3>
+                    <p className="font-body text-xs leading-relaxed text-[#d8b4fe]">{p.desc}</p>
                   </div>
 
                   {ownedAllLevels ? (
-                    <div className="flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500/15 py-2.5 text-xs font-semibold text-emerald-300">
-                      <Check className="h-3.5 w-3.5" />
-                      {t.unlocked}
+                    <div className="flex items-center justify-center gap-1.5 rounded-xl border-[3px] border-[#39ff14] bg-[#0e061e] py-3 text-xs font-bold text-[#39ff14]">
+                      <Check className="h-4 w-4" />
+                      <span className="font-body">{t.unlocked}</span>
                     </div>
                   ) : (
                     <button
                       onClick={() => onBuyProduct(p)}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 py-2.5 text-xs font-semibold text-[#14171f] transition hover:bg-amber-400"
+                      className={`${
+                        p.unlocksAllLevels ? 'arcade-btn-red' : 'arcade-btn-green'
+                      } flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold`}
                     >
-                      <CreditCard className="h-3.5 w-3.5" />
-                      <span>
+                      <CreditCard className="h-4 w-4" />
+                      <span className="font-body">
                         {t.buyNow} · {p.formattedPrice}
                       </span>
                     </button>
@@ -145,39 +137,39 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
 
         {/* Transaction History */}
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-[#ece8df]">{t.walletHistoryTitle}</h2>
-          <div className="overflow-x-auto rounded-xl border border-[#262c3d] bg-[#161a24]">
+          <h2 className="font-body text-sm font-bold text-white">{t.walletHistoryTitle}</h2>
+          <div className="arcade-card overflow-x-auto rounded-2xl">
             {history.length === 0 ? (
-              <div className="px-5 py-8 text-center text-xs text-[#8f96a6]">
+              <div className="font-body px-5 py-8 text-center text-xs font-semibold text-[#c4b5fd]">
                 {t.walletNoHistory}
               </div>
             ) : (
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#232836] text-[#8f96a6]">
+              <table className="w-full min-w-[420px] text-left text-xs">
+                <thead className="border-b-[3px] border-[#4c2d8a] text-[#c4b5fd]">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Order ID</th>
-                    <th className="px-4 py-2.5 font-medium">Product</th>
-                    <th className="px-4 py-2.5 font-medium">Status</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Ack</th>
+                    <th className="px-4 py-3 font-bold">Order ID</th>
+                    <th className="px-4 py-3 font-bold">Product</th>
+                    <th className="px-4 py-3 font-bold">Status</th>
+                    <th className="px-4 py-3 text-right font-bold">Ack</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1f2432] font-mono tabular-nums text-[#d6d9e0]">
+                <tbody className="divide-y-2 divide-[#2d1757] font-mono tabular-nums text-[#f4f0ff]">
                   {history.map((item) => (
                     <tr key={`${item.orderId}-${item.purchaseTime}`}>
-                      <td className="px-4 py-2.5 text-[#9ea5b4]">{item.orderId}</td>
-                      <td className="px-4 py-2.5">{item.productId}</td>
+                      <td className="px-4 py-3 text-[#d8b4fe]">{item.orderId}</td>
+                      <td className="px-4 py-3">{item.productId}</td>
                       <td
-                        className={`px-4 py-2.5 font-semibold ${
+                        className={`px-4 py-3 font-bold ${
                           item.responseCode === 'OK'
-                            ? 'text-emerald-400'
+                            ? 'text-[#39ff14]'
                             : item.responseCode === 'PENDING'
                             ? 'text-amber-300'
-                            : 'text-rose-400'
+                            : 'text-[#ff2e54]'
                         }`}
                       >
                         {item.responseCode}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-[#9ea5b4]">
+                      <td className="px-4 py-3 text-right text-[#d8b4fe]">
                         {item.acknowledged ? 'ACK' : '—'}
                       </td>
                     </tr>

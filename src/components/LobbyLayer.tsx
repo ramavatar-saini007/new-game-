@@ -1,111 +1,174 @@
 import React from 'react';
-import { Coins, Grid2X2, Play, ShoppingBag, User, Wallet } from 'lucide-react';
+import { Calendar, Coins, Grid2X2, Play, ShoppingBag, User, Wallet } from 'lucide-react';
 import { TopNav } from './TopNav';
-import { getCharacterById, type AppScreenState, type PlayerProfile } from '../game/store';
+import {
+  DAILY_REWARD_COINS,
+  getCharacterById,
+  type AppScreenState,
+  type PlayerProfile,
+} from '../game/store';
 import { LEVELS } from '../game/levels';
-import type { Lang, Translations } from '../i18n/translations';
+import type { Translations } from '../i18n/translations';
 import { CharacterPreview } from './CharacterPreview';
 
 interface LobbyLayerProps {
   profile: PlayerProfile;
-  lang: Lang;
+  dailyAvailable: boolean;
+  dailyWon: boolean;
   t: Translations;
   onNavigate: (next: AppScreenState) => void;
-  onChangeLang: (lang: Lang) => void;
   onPlayLatest: () => void;
+  onPlayDaily: () => void;
 }
+
+// Each tile in the animated Bewafa Floor under the big Lobby title
+const FLOOR_TILES: Array<{ style: 'green' | 'red'; anim: string; delay: string }> = [
+  { style: 'green', anim: '', delay: '0s' },
+  { style: 'red', anim: 'animate-floor-a', delay: '0s' },
+  { style: 'green', anim: 'animate-floor-slide', delay: '0.3s' },
+  { style: 'green', anim: '', delay: '0s' },
+  { style: 'red', anim: 'animate-floor-b', delay: '0.6s' },
+  { style: 'green', anim: 'animate-floor-a', delay: '1.1s' },
+  { style: 'red', anim: '', delay: '0s' },
+  { style: 'green', anim: 'animate-floor-b', delay: '1.4s' },
+  { style: 'red', anim: 'animate-floor-slide', delay: '0.9s' },
+  { style: 'green', anim: '', delay: '0s' },
+];
 
 export const LobbyLayer: React.FC<LobbyLayerProps> = ({
   profile,
-  lang,
+  dailyAvailable,
+  dailyWon,
   t,
   onNavigate,
-  onChangeLang,
   onPlayLatest,
+  onPlayDaily,
 }) => {
   const hero = getCharacterById(profile.selectedCharacter);
   const nextLevelIdx = Math.min(profile.unlockedLevels - 1, LEVELS.length - 1);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#10131a] text-[#ece8df]">
-      <TopNav
-        screen="LOBBY"
-        lang={lang}
-        t={t}
-        onNavigate={onNavigate}
-        onChangeLang={onChangeLang}
-      />
+    <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
+      <TopNav screen="LOBBY" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-8 overflow-y-auto px-5 py-8 sm:px-8">
-        {/* Hero Split */}
-        <div className="flex flex-col items-center justify-between gap-8 rounded-2xl border border-[#262c3d] bg-[#161a24] p-7 sm:flex-row sm:p-10">
-          <div className="space-y-4 text-center sm:text-left">
-            <p className="text-xs font-medium text-amber-400">{t.lobbyTagline}</p>
-            <h1 className="text-3xl font-bold tracking-tight text-[#ece8df] text-balance sm:text-5xl">
-              {t.brand}
-            </h1>
-            <p className="max-w-lg text-sm leading-relaxed text-[#a8adb8] sm:text-base">
-              {t.lobbySubtitle}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:justify-start">
-              <button
-                onClick={onPlayLatest}
-                className="flex items-center gap-2.5 rounded-xl bg-amber-500 px-8 py-3 text-sm font-semibold text-[#14171f] shadow-lg transition hover:bg-amber-400 whitespace-nowrap"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                {t.play} ({t.levelLabel} {nextLevelIdx + 1})
-              </button>
-              <button
-                onClick={() => onNavigate('WALLET')}
-                className="flex items-center gap-2 rounded-xl border border-[#323a4f] bg-[#1d2230] px-5 py-3 font-mono text-sm font-semibold tabular-nums text-amber-300 transition hover:border-amber-500/40 whitespace-nowrap"
-              >
-                <Coins className="h-4 w-4" />
-                {profile.coins}
-              </button>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-5 overflow-y-auto px-4 pt-5 pb-20 sm:gap-6 sm:px-8 sm:py-8 md:pb-8">
+        {/* Big Animated Bewafa Floor Hero */}
+        <div className="arcade-card-neon relative overflow-hidden rounded-2xl px-5 pt-7 pb-6 sm:px-10 sm:pt-10 sm:pb-8">
+          <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
+            <div className="flex-1 space-y-3 text-center sm:text-left">
+              <p className="font-body text-xs font-bold text-[#ff2e54] sm:text-sm">
+                {t.lobbyTagline} · {t.worldsLabel}
+              </p>
+              <h1 className="font-pixel animate-title-hop text-3xl font-bold leading-snug text-[#39ff14] drop-shadow-[4px_4px_0_#ff2e54] text-balance sm:text-5xl">
+                {t.brand}
+              </h1>
+              <p className="font-body mx-auto max-w-lg text-sm leading-relaxed text-[#e9d5ff] sm:mx-0">
+                {t.lobbySubtitle}
+              </p>
             </div>
+
+            <button
+              onClick={() => onNavigate('PROFILE')}
+              className="flex shrink-0 flex-col items-center gap-2 rounded-xl border-[3px] border-[#ff2e54] bg-[#0e061e] px-6 py-4 transition hover:border-[#39ff14]"
+            >
+              <div className="animate-float">
+                <CharacterPreview character={hero} size={76} />
+              </div>
+              <div className="font-body text-center">
+                <div className="text-sm font-bold text-white">{profile.name}</div>
+                <div className="text-xs font-semibold text-[#39ff14]">
+                  {t.charNames[hero.id] ?? hero.nameEn}
+                </div>
+              </div>
+            </button>
           </div>
 
-          <button
-            onClick={() => onNavigate('PROFILE')}
-            className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border border-[#2d3345] bg-[#10131a] px-8 py-6 transition hover:border-amber-500/50"
+          {/* Sliding & Falling Betraying Pixel Floor Strip */}
+          <div
+            className="mt-6 grid grid-cols-10 gap-1 overflow-visible pb-6 sm:mt-8 sm:gap-1.5"
+            aria-hidden="true"
           >
-            <CharacterPreview character={hero} size={76} />
-            <div className="text-center">
-              <div className="text-sm font-semibold text-[#ece8df]">{profile.name}</div>
-              <div className="mt-0.5 text-xs text-[#9ea5b4]">{t.charNames[hero.id] ?? hero.nameEn}</div>
-            </div>
-          </button>
+            {FLOOR_TILES.map((tile, i) => (
+              <div
+                key={i}
+                style={{ animationDelay: tile.delay }}
+                className={`h-7 rounded-sm sm:h-9 ${
+                  tile.style === 'green' ? 'pixel-tile-green' : 'pixel-tile-red'
+                } ${tile.anim}`}
+              />
+            ))}
+          </div>
+
+          {/* Primary Play, Daily Challenge & Coins CTA Row */}
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+            <button
+              onClick={onPlayLatest}
+              className="arcade-btn-green flex items-center gap-2.5 rounded-xl px-7 py-4 text-sm font-extrabold whitespace-nowrap sm:text-base"
+            >
+              <Play className="h-5 w-5 fill-current" />
+              <span className="font-pixel text-xs sm:text-sm">
+                {t.play} · L{nextLevelIdx + 1}
+              </span>
+            </button>
+            <button
+              disabled={!dailyAvailable}
+              onClick={onPlayDaily}
+              className={`flex items-center gap-2 rounded-xl border-[3px] px-5 py-4 text-xs font-extrabold whitespace-nowrap transition sm:text-sm ${
+                dailyAvailable
+                  ? 'border-[#ffe600] bg-[#ffe600] text-[#140829] shadow-[0_4px_0_#9b8200] hover:-translate-y-0.5 active:translate-y-0.5'
+                  : 'cursor-not-allowed border-[#4c2d8a] bg-[#160b2c] text-[#c4b5fd] opacity-80'
+              }`}
+            >
+              <Calendar className="h-4 w-4" />
+              <span className="font-body">
+                {dailyAvailable
+                  ? `${t.dailyTitle} (+${DAILY_REWARD_COINS})`
+                  : dailyWon
+                    ? t.dailyWonToday
+                    : t.dailyPlayedToday}
+              </span>
+            </button>
+            <button
+              onClick={() => onNavigate('WALLET')}
+              className="arcade-btn-red flex items-center gap-2 rounded-xl px-5 py-4 font-mono text-sm font-bold tabular-nums whitespace-nowrap"
+            >
+              <Coins className="h-4 w-4" />
+              <span>{profile.coins}</span>
+            </button>
+          </div>
         </div>
 
-        {/* 4 Clean Screen Navigation Tiles */}
+        {/* 4 Chunky Pixel Navigation Tiles */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
           <LobbyCard
-            icon={<Grid2X2 className="h-5 w-5 text-amber-400" />}
+            icon={<Grid2X2 className="h-6 w-6 text-[#39ff14]" />}
             title={t.navLevels}
             meta={`${profile.unlockedLevels}/${LEVELS.length} ${t.unlocked}`}
             onClick={() => onNavigate('LEVEL_SELECT')}
           />
           <LobbyCard
-            icon={<ShoppingBag className="h-5 w-5 text-amber-400" />}
+            icon={<ShoppingBag className="h-6 w-6 text-[#ff2e54]" />}
             title={t.navShop}
             meta={`${profile.unlockedCharacters.length}/4 ${t.unlocked}`}
             onClick={() => onNavigate('SHOP')}
           />
           <LobbyCard
-            icon={<Wallet className="h-5 w-5 text-amber-400" />}
+            icon={<Wallet className="h-6 w-6 text-[#39ff14]" />}
             title={t.navWallet}
             meta={`${profile.coins} ${t.coins}`}
             onClick={() => onNavigate('WALLET')}
           />
           <LobbyCard
-            icon={<User className="h-5 w-5 text-amber-400" />}
+            icon={<User className="h-6 w-6 text-[#ff2e54]" />}
             title={t.navProfile}
             meta={`${profile.totalDeaths} ${t.deaths} · ${profile.totalClears} ${t.clears}`}
             onClick={() => onNavigate('PROFILE')}
           />
         </div>
 
-        <p className="text-center text-xs text-[#8f96a6]">{t.lobbyUnlockHint}</p>
+        <p className="font-body text-center text-xs font-semibold text-[#c4b5fd]">
+          {t.lobbyUnlockHint}
+        </p>
       </main>
     </div>
   );
@@ -119,12 +182,16 @@ const LobbyCard: React.FC<{
 }> = ({ icon, title, meta, onClick }) => (
   <button
     onClick={onClick}
-    className="flex flex-col items-start gap-2.5 rounded-xl border border-[#262c3d] bg-[#161a24] p-5 text-left transition hover:border-amber-500/50 hover:bg-[#1b202d]"
+    className="arcade-card flex flex-col items-start gap-2.5 rounded-xl p-4 text-left transition duration-100 hover:-translate-y-1 hover:border-[#39ff14] sm:p-5"
   >
-    {icon}
-    <div>
-      <div className="text-sm font-semibold text-[#ece8df]">{title}</div>
-      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#9ea5b4]">{meta}</div>
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-[#4c2d8a] bg-[#0e061e]">
+      {icon}
+    </div>
+    <div className="w-full min-w-0">
+      <div className="font-body truncate text-sm font-bold text-white">{title}</div>
+      <div className="font-mono mt-0.5 truncate text-[11px] tabular-nums text-[#c4b5fd]">
+        {meta}
+      </div>
     </div>
   </button>
 );

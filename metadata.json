@@ -1,5 +1,5 @@
 {
-  "name": "Fusion Web Runtime",
-  "description": "Browser-based Clickteam Fusion 2.5 runtime engine featuring 32-direction movements, condition-action events, global values, playable demo frames, and a real .ccn binary header inspector.",
+  "name": "Bewafa Floor",
+  "description": "Bewafa Floor — mobile-ready 2D pixel-art rage-bait platformer with sudden falling ceilings, vanishing platforms, hidden spikes, single-jump precision, and rewarded shop.",
   "requestFramePermissions": []
 }
