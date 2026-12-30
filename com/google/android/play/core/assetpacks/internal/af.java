@@ -1,0 +1,54 @@
+package com.google.android.play.core.assetpacks.internal;
+
+import android.content.ComponentName;
+import android.content.pm.ComponentInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+
+/* JADX INFO: compiled from: com.google.android.play:asset-delivery@@2.3.0 */
+/* JADX INFO: loaded from: classes.dex */
+public final class af {
+    public static void a(PackageManager packageManager, ComponentName componentName, int i) {
+        ComponentInfo componentInfo;
+        switch (packageManager.getComponentEnabledSetting(componentName)) {
+            case 1:
+                return;
+            case 2:
+                break;
+            default:
+                String packageName = componentName.getPackageName();
+                String className = componentName.getClassName();
+                try {
+                    PackageInfo packageInfo = packageManager.getPackageInfo(packageName, 516);
+                    ComponentInfo[][] componentInfoArr = {packageInfo.activities, packageInfo.services, packageInfo.providers};
+                    int i2 = 0;
+                    while (true) {
+                        if (i2 >= 3) {
+                            componentInfo = null;
+                        } else {
+                            ComponentInfo[] componentInfoArr2 = componentInfoArr[i2];
+                            if (componentInfoArr2 != null) {
+                                int length = componentInfoArr2.length;
+                                int i3 = 0;
+                                while (true) {
+                                    if (i3 < length) {
+                                        componentInfo = componentInfoArr2[i3];
+                                        if (!componentInfo.name.equals(className)) {
+                                            i3++;
+                                        }
+                                    }
+                                }
+                            }
+                            i2++;
+                        }
+                    }
+                    if (componentInfo != null && componentInfo.isEnabled()) {
+                        return;
+                    }
+                } catch (PackageManager.NameNotFoundException e) {
+                }
+                break;
+        }
+        packageManager.setComponentEnabledSetting(componentName, 1, 1);
+    }
+}
