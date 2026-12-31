@@ -29,19 +29,19 @@ export const TopNav: React.FC<TopNavProps> = ({ screen, t, onNavigate }) => {
     >
       <button
         onClick={() => onNavigate('LOBBY')}
-        className="font-pixel min-w-0 shrink py-0.5 text-left text-[11px] font-bold leading-normal tracking-tight text-[#39ff14] drop-shadow-[2px_2px_0_#ff2e54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39ff14] sm:text-sm"
+        className="font-pixel min-w-0 shrink rounded-lg px-2 py-1.5 text-left text-xs font-bold leading-normal tracking-tight text-[#39ff14] drop-shadow-[2px_2px_0_#ff2e54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39ff14] sm:text-sm"
       >
         {t.brand}
       </button>
 
-      <nav className="hidden min-w-0 items-center gap-4 text-xs font-bold leading-normal text-[#c4b5fd] md:flex lg:gap-6">
+      <nav className="hidden min-w-0 items-center gap-3 text-xs font-bold leading-normal text-[#c4b5fd] md:flex lg:gap-5">
         {NAV_ITEMS.map((item) => {
           const active = screen === item.key;
           return (
             <button
               key={item.key}
               onClick={() => onNavigate(item.key)}
-              className={`font-body shrink-0 whitespace-nowrap py-1 leading-normal transition-colors ${
+              className={`font-body shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 leading-normal transition-colors ${
                 active
                   ? 'text-[#39ff14] underline decoration-[#ff2e54] decoration-[3px] underline-offset-4'
                   : 'hover:text-white'

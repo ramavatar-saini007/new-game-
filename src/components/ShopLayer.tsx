@@ -43,7 +43,7 @@ export const ShopLayer: React.FC<ShopLayerProps> = ({
         style={{
           paddingLeft: 'max(14px, env(safe-area-inset-left))',
           paddingRight: 'max(14px, env(safe-area-inset-right))',
-          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         <div className="flex flex-col justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-5 sm:flex-row sm:items-end">
@@ -113,7 +113,7 @@ export const ShopLayer: React.FC<ShopLayerProps> = ({
                   <button
                     onClick={() => onSelectCharacter(ch.id)}
                     disabled={selected}
-                    className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-bold transition ${
+                    className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold transition ${
                       selected
                         ? 'border-[3px] border-[#39ff14] bg-[#0e061e] text-[#39ff14]'
                         : 'arcade-btn-green'
@@ -123,10 +123,10 @@ export const ShopLayer: React.FC<ShopLayerProps> = ({
                     <span className="font-body">{selected ? t.selected : t.select}</span>
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-col gap-3">
                     <button
                       onClick={() => onBuyCharacterCoins(ch)}
-                      className="arcade-btn-purple flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-bold"
+                      className="arcade-btn-purple flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold"
                     >
                       <Coins className="h-4 w-4 text-[#39ff14]" />
                       <span className="font-mono tabular-nums">
@@ -136,7 +136,7 @@ export const ShopLayer: React.FC<ShopLayerProps> = ({
                     {iapProduct && (
                       <button
                         onClick={() => onBuyProduct(iapProduct)}
-                        className="arcade-btn-red flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-extrabold"
+                        className="arcade-btn-red flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold"
                       >
                         <CreditCard className="h-4 w-4" />
                         <span className="font-body">

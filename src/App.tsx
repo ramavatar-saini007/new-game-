@@ -711,10 +711,10 @@ export default function App() {
               >
                 <button
                   onClick={handleExitToLobby}
-                  className="shrink-0 rounded-md p-[clamp(2px,0.6vh,5px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
+                  className="shrink-0 rounded-lg p-[clamp(4px,1vh,7px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
                   aria-label="Home"
                 >
-                  <Home className="h-[clamp(14px,3.6vh,18px)] w-[clamp(14px,3.6vh,18px)]" />
+                  <Home className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)]" />
                 </button>
                 <span
                   style={{ color: snap?.isDaily ? '#ffe600' : activeWorldAccent }}
@@ -749,12 +749,12 @@ export default function App() {
                 (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
                   <button
                     onClick={handleSkipLevel}
-                    className="order-last mx-auto flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-[#ffe600] bg-[#2e1e04] font-pixel text-[clamp(9px,2.2vh,11px)] font-bold leading-normal text-[#ffe600] whitespace-nowrap shadow-[0_2px_0_#9b8200] transition hover:bg-[#422b06] active:translate-y-0.5 sm:order-none sm:mx-0 sm:rounded-xl sm:border-[3px]"
+                    className="order-last mx-auto flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-[#ffe600] bg-[#2e1e04] font-pixel text-[clamp(9px,2.3vh,11px)] font-bold leading-normal text-[#ffe600] whitespace-nowrap shadow-[0_2px_0_#9b8200] transition hover:bg-[#422b06] active:translate-y-0.5 sm:order-none sm:mx-0 sm:rounded-xl sm:border-[3px]"
                     style={{
-                      padding: 'clamp(3px, 0.9vh, 6px) clamp(8px, 1.4vw, 12px)',
+                      padding: 'clamp(5px, 1.2vh, 8px) clamp(10px, 1.6vw, 14px)',
                     }}
                   >
-                    <SkipForward className="h-[clamp(13px,3.2vh,16px)] w-[clamp(13px,3.2vh,16px)] shrink-0" />
+                    <SkipForward className="h-[clamp(14px,3.5vh,18px)] w-[clamp(14px,3.5vh,18px)] shrink-0" />
                     <span>{t.skipLevelLabel.toUpperCase()}</span>
                   </button>
                 )}
@@ -762,8 +762,8 @@ export default function App() {
               <div
                 className="flex shrink-0 items-center rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 leading-normal sm:rounded-xl sm:border-[3px]"
                 style={{
-                  gap: 'clamp(2px, 0.5vw, 6px)',
-                  padding: 'clamp(3px, 0.8vh, 6px) clamp(5px, 1vw, 8px)',
+                  gap: 'clamp(4px, 0.7vw, 8px)',
+                  padding: 'clamp(3px, 0.8vh, 6px) clamp(6px, 1.1vw, 9px)',
                 }}
               >
                 {(snap?.levelDeaths ?? 0) >= 3 &&
@@ -775,38 +775,38 @@ export default function App() {
                       onClick={() => retroAudio.click()}
                       aria-label={t.shareWhatsApp}
                       title={t.shareWhatsApp}
-                      className="mr-0.5 flex shrink-0 items-center gap-1 rounded-md border-2 border-[#25d366] bg-[#123d23] px-1.5 py-1 text-[10px] font-bold leading-none text-[#8cffb4] whitespace-nowrap transition hover:bg-[#1a5631]"
+                      className="mr-0.5 flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#25d366] bg-[#123d23] p-[clamp(4px,1vh,7px)] text-[10px] font-bold leading-none text-[#8cffb4] whitespace-nowrap transition hover:bg-[#1a5631]"
                     >
-                      <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <Share2 className="h-[clamp(15px,3.6vh,18px)] w-[clamp(15px,3.6vh,18px)]" />
                     </a>
                   )}
                 <button
                   onClick={() => engineRef.current?.toggleMute()}
-                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-lg p-[clamp(4px,1vh,7px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Toggle Sound"
                 >
                   {snap?.muted ? (
-                    <VolumeX className="h-3.5 w-3.5 text-[#ff2e54] sm:h-4 sm:w-4" />
+                    <VolumeX className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)] text-[#ff2e54]" />
                   ) : (
-                    <Volume2 className="h-3.5 w-3.5 text-[#39ff14] sm:h-4 sm:w-4" />
+                    <Volume2 className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)] text-[#39ff14]" />
                   )}
                 </button>
                 <button
                   onClick={() => engineRef.current?.restartLevel()}
-                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-lg p-[clamp(4px,1vh,7px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Restart"
                 >
-                  <RotateCcw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <RotateCcw className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)]" />
                 </button>
                 <button
                   onClick={toggleFullscreen}
-                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-lg p-[clamp(4px,1vh,7px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Fullscreen"
                 >
                   {isFullscreen ? (
-                    <Minimize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    <Minimize2 className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)]" />
                   ) : (
-                    <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    <Maximize2 className="h-[clamp(16px,4vh,20px)] w-[clamp(16px,4vh,20px)]" />
                   )}
                 </button>
               </div>
@@ -961,11 +961,11 @@ export default function App() {
       {/* Chunky Mobile Bottom Navigation Bar */}
       {showMobileBottomNav && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid min-h-14 shrink-0 grid-cols-5 border-t-[3px] border-[#4c2d8a] bg-[#14082b]/95 pt-1.5 text-[10px] font-bold leading-normal backdrop-blur-sm md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid min-h-16 shrink-0 grid-cols-5 border-t-[3px] border-[#4c2d8a] bg-[#14082b]/95 pt-2 text-[10px] font-bold leading-normal backdrop-blur-sm md:hidden"
           style={{
-            paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
-            paddingLeft: 'env(safe-area-inset-left)',
-            paddingRight: 'env(safe-area-inset-right)',
+            paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+            paddingLeft: 'env(safe-area-inset-left, 0px)',
+            paddingRight: 'env(safe-area-inset-right, 0px)',
           }}
         >
           <MobileTab
@@ -1003,7 +1003,10 @@ export default function App() {
 
       {/* Global Notice Toast */}
       {notice && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
+        <div
+          className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 md:bottom-6"
+          style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom, 0px))' }}
+        >
           <div className="animate-pop-in rounded-xl border-[3px] border-[#39ff14] bg-[#132917]/95 px-4 py-2.5 text-center text-xs font-bold text-[#b8ffab] shadow-lg">
             {notice}
           </div>
@@ -1021,7 +1024,7 @@ const MobileTab: React.FC<{
 }> = ({ active, icon, label, onClick }) => (
   <button
     onClick={onClick}
-    className={`font-body flex flex-col items-center justify-center gap-0.5 transition ${
+    className={`font-body flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition ${
       active ? 'text-[#39ff14]' : 'text-[#c4b5fd]'
     }`}
   >

@@ -142,7 +142,7 @@ export const LevelSelectLayer: React.FC<LevelSelectLayerProps> = ({
         style={{
           paddingLeft: 'max(14px, env(safe-area-inset-left))',
           paddingRight: 'max(14px, env(safe-area-inset-right))',
-          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         {/* Header */}
@@ -202,7 +202,7 @@ export const LevelSelectLayer: React.FC<LevelSelectLayerProps> = ({
           <button
             disabled={!dailyAvailable}
             onClick={onPlayDaily}
-            className={`flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold whitespace-nowrap transition sm:text-sm ${
+            className={`flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-extrabold whitespace-nowrap transition ${
               dailyAvailable
                 ? 'border-[3px] border-[#ffe600] bg-[#ffe600] text-[#140829] shadow-[0_4px_0_#9b8200] hover:-translate-y-0.5 active:translate-y-0.5'
                 : 'cursor-not-allowed border-[3px] border-[#4c2d8a] bg-[#0e061e] text-[#c4b5fd]'
@@ -247,7 +247,7 @@ export const LevelSelectLayer: React.FC<LevelSelectLayerProps> = ({
                   backgroundColor: selected ? w.bg : '#150a2c',
                   boxShadow: selected ? `0 0 18px -6px ${w.accentHex}` : 'none',
                 }}
-                className="flex flex-col items-start rounded-xl border-[3px] px-3 py-2.5 text-left transition hover:-translate-y-0.5"
+                className="flex min-h-[54px] flex-col items-start justify-center rounded-xl border-[3px] px-3.5 py-3 text-left transition hover:-translate-y-0.5"
               >
                 <div className="flex w-full items-center justify-between gap-1">
                   <span

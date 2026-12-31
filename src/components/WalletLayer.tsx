@@ -47,7 +47,7 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
         style={{
           paddingLeft: 'max(14px, env(safe-area-inset-left))',
           paddingRight: 'max(14px, env(safe-area-inset-right))',
-          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         {/* Balance Header */}
@@ -78,7 +78,7 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
             </div>
             <button
               onClick={onRestorePurchases}
-              className="arcade-btn-purple flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-bold whitespace-nowrap"
+              className="arcade-btn-purple flex min-h-[48px] items-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold whitespace-nowrap"
             >
               <RefreshCw className="h-4 w-4 text-[#39ff14]" />
               <span className="font-body">{t.walletRestore}</span>
@@ -132,7 +132,7 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
                       onClick={() => onBuyProduct(p)}
                       className={`${
                         p.unlocksAllLevels ? 'arcade-btn-red' : 'arcade-btn-green'
-                      } flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold`}
+                      } flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-extrabold`}
                     >
                       <CreditCard className="h-4 w-4" />
                       <span className="font-body">

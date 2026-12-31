@@ -57,7 +57,7 @@ export const LobbyLayer: React.FC<LobbyLayerProps> = ({
         style={{
           paddingLeft: 'max(14px, env(safe-area-inset-left))',
           paddingRight: 'max(14px, env(safe-area-inset-right))',
-          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         <div className="my-auto flex w-full flex-col gap-4 sm:gap-6">
@@ -112,17 +112,17 @@ export const LobbyLayer: React.FC<LobbyLayerProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start sm:gap-3">
               <button
                 onClick={onPlayLatest}
-                className="arcade-btn-green flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold whitespace-nowrap sm:gap-2.5 sm:px-7 sm:py-4 sm:text-base"
+                className="arcade-btn-green flex min-h-[52px] items-center gap-2.5 rounded-xl px-6 py-3.5 text-sm font-extrabold whitespace-nowrap sm:px-7 sm:py-4 sm:text-base"
               >
-                <Play className="h-4 w-4 fill-current sm:h-5 sm:w-5" />
-                <span className="font-pixel text-[11px] leading-normal sm:text-sm">
+                <Play className="h-5 w-5 fill-current" />
+                <span className="font-pixel text-xs leading-normal sm:text-sm">
                   {t.play} · L{nextLevelIdx + 1}
                 </span>
               </button>
               <button
                 disabled={!dailyAvailable}
                 onClick={onPlayDaily}
-                className={`flex items-center gap-2 rounded-xl border-[3px] px-4 py-3 text-xs font-extrabold whitespace-nowrap transition sm:px-5 sm:py-4 sm:text-sm ${
+                className={`flex min-h-[52px] items-center gap-2 rounded-xl border-[3px] px-5 py-3.5 text-xs font-extrabold whitespace-nowrap transition sm:px-6 sm:py-4 sm:text-sm ${
                   dailyAvailable
                     ? 'border-[#ffe600] bg-[#ffe600] text-[#140829] shadow-[0_4px_0_#9b8200] hover:-translate-y-0.5 active:translate-y-0.5'
                     : 'cursor-not-allowed border-[#4c2d8a] bg-[#160b2c] text-[#c4b5fd] opacity-80'
@@ -152,7 +152,7 @@ export const LobbyLayer: React.FC<LobbyLayerProps> = ({
               </button>
               <button
                 onClick={() => onNavigate('WALLET')}
-                className="arcade-btn-red flex items-center gap-2 rounded-xl px-4 py-3 font-mono text-xs font-bold tabular-nums whitespace-nowrap sm:px-5 sm:py-4 sm:text-sm"
+                className="arcade-btn-red flex min-h-[52px] items-center gap-2 rounded-xl px-5 py-3.5 font-mono text-sm font-bold tabular-nums whitespace-nowrap sm:px-6 sm:py-4"
               >
                 <Coins className="h-4 w-4" />
                 <span>{profile.coins}</span>

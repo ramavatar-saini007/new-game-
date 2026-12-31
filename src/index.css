@@ -102,57 +102,65 @@
   box-shadow: 0 6px 0 #070212, 0 0 28px -8px rgba(255, 46, 84, 0.45);
 }
 
-/* Chunky Pixel Buttons */
-.arcade-btn-green {
-  background: #39ff14;
-  color: #0b0417;
-  border: 3px solid #d9ffd1;
-  box-shadow: 0 5px 0 #15803d, 0 10px 26px -6px rgba(57, 255, 20, 0.6);
-  transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
-}
+/* Chunky Pixel Buttons (layered so compact landscape modals can override padding) */
+@layer components {
+  .arcade-btn-green {
+    min-height: 46px;
+    padding: 0.75rem 1.25rem;
+    background: #39ff14;
+    color: #0b0417;
+    border: 3px solid #d9ffd1;
+    box-shadow: 0 5px 0 #15803d, 0 10px 26px -6px rgba(57, 255, 20, 0.6);
+    transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
+  }
 
-.arcade-btn-green:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
+  .arcade-btn-green:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 
-.arcade-btn-green:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 #15803d, 0 4px 12px -4px rgba(57, 255, 20, 0.45);
-}
+  .arcade-btn-green:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #15803d, 0 4px 12px -4px rgba(57, 255, 20, 0.45);
+  }
 
-.arcade-btn-red {
-  background: #ff2e54;
-  color: #ffffff;
-  border: 3px solid #ffc2ce;
-  box-shadow: 0 5px 0 #881337, 0 10px 24px -6px rgba(255, 46, 84, 0.6);
-  transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
-}
+  .arcade-btn-red {
+    min-height: 46px;
+    padding: 0.75rem 1.25rem;
+    background: #ff2e54;
+    color: #ffffff;
+    border: 3px solid #ffc2ce;
+    box-shadow: 0 5px 0 #881337, 0 10px 24px -6px rgba(255, 46, 84, 0.6);
+    transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
+  }
 
-.arcade-btn-red:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
+  .arcade-btn-red:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 
-.arcade-btn-red:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 #881337, 0 4px 12px -4px rgba(255, 46, 84, 0.45);
-}
+  .arcade-btn-red:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #881337, 0 4px 12px -4px rgba(255, 46, 84, 0.45);
+  }
 
-.arcade-btn-purple {
-  background: #2b1557;
-  color: #f4f0ff;
-  border: 3px solid #7c4dff;
-  box-shadow: 0 4px 0 #0b0417;
-  transition: transform 90ms ease, border-color 120ms ease, background-color 120ms ease;
-}
+  .arcade-btn-purple {
+    min-height: 46px;
+    padding: 0.75rem 1.125rem;
+    background: #2b1557;
+    color: #f4f0ff;
+    border: 3px solid #7c4dff;
+    box-shadow: 0 4px 0 #0b0417;
+    transition: transform 90ms ease, border-color 120ms ease, background-color 120ms ease;
+  }
 
-.arcade-btn-purple:hover:not(:disabled) {
-  background: #371c6e;
-  border-color: #39ff14;
-}
+  .arcade-btn-purple:hover:not(:disabled) {
+    background: #371c6e;
+    border-color: #39ff14;
+  }
 
-.arcade-btn-purple:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #0b0417;
+  .arcade-btn-purple:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #0b0417;
+  }
 }
 
 /* Pixel Tile Texture for the Falling Floor Lobby Animation */

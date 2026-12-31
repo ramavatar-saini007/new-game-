@@ -43,7 +43,7 @@ export const ProfileLayer: React.FC<ProfileLayerProps> = ({
         style={{
           paddingLeft: 'max(14px, env(safe-area-inset-left))',
           paddingRight: 'max(14px, env(safe-area-inset-right))',
-          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         <div className="my-auto flex w-full flex-col gap-5 sm:gap-7">
@@ -76,7 +76,7 @@ export const ProfileLayer: React.FC<ProfileLayerProps> = ({
                 />
                 <button
                   type="submit"
-                  className="arcade-btn-green flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-xs font-extrabold whitespace-nowrap"
+                  className="arcade-btn-green flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-extrabold whitespace-nowrap"
                 >
                   <Save className="h-4 w-4" />
                   <span className="font-body">{savedMsg ? t.profileSaved : t.profileSave}</span>
@@ -98,7 +98,7 @@ export const ProfileLayer: React.FC<ProfileLayerProps> = ({
             </span>
             <button
               onClick={onResetProgress}
-              className="arcade-btn-red flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-extrabold"
+              className="arcade-btn-red flex min-h-[48px] items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-extrabold"
             >
               <RotateCcw className="h-4 w-4" />
               <span className="font-body">{t.profileReset}</span>

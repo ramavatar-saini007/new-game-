@@ -43,8 +43,8 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
   };
 
   const btnSizeStyle: React.CSSProperties = {
-    width: 'clamp(48px, min(13.5vh, 10vw), 72px)',
-    height: 'clamp(48px, min(13.5vh, 10vw), 72px)',
+    width: 'clamp(52px, min(14.5vh, 8.8vw), 78px)',
+    height: 'clamp(52px, min(14.5vh, 8.8vw), 78px)',
     flexShrink: 0,
   };
 
@@ -52,9 +52,9 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
     <div
       className="game-lock pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between"
       style={{
-        paddingLeft: 'max(1vw, env(safe-area-inset-left))',
-        paddingRight: 'max(1vw, env(safe-area-inset-right))',
-        paddingBottom: 'max(1.5vh, env(safe-area-inset-bottom))',
+        paddingLeft: 'calc(max(8px, 1.2vw) + env(safe-area-inset-left, 0px))',
+        paddingRight: 'calc(max(8px, 1.2vw) + env(safe-area-inset-right, 0px))',
+        paddingBottom: 'calc(max(12px, 3vh) + env(safe-area-inset-bottom, 0px))',
       }}
     >
       {/* Left Corner: Semi-Transparent Responsive Left/Right Pad */}
@@ -78,28 +78,28 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
         }}
         onContextMenu={(e) => e.preventDefault()}
         className="game-lock pointer-events-auto flex shrink-0 items-center"
-        style={{ gap: 'max(4px, 0.7vw)' }}
+        style={{ gap: 'max(6px, 0.8vw)' }}
         aria-label="Movement Controls"
       >
         <div
           style={btnSizeStyle}
-          className={`flex items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
+          className={`flex items-center justify-center rounded-2xl border-2 p-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
             dir === -1
               ? 'scale-95 border-white/90 bg-[#39ff14]/75 text-[#0b0417] shadow-[0_0_16px_rgba(57,255,20,0.65)]'
               : 'border-[#7c4dff]/70 bg-[#1a0c38]/45 text-[#f4f0ff]/85'
           }`}
         >
-          <ChevronLeft className="h-[52%] w-[52%]" strokeWidth={3} />
+          <ChevronLeft className="h-[62%] w-[62%]" strokeWidth={3} />
         </div>
         <div
           style={btnSizeStyle}
-          className={`flex items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
+          className={`flex items-center justify-center rounded-2xl border-2 p-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
             dir === 1
               ? 'scale-95 border-white/90 bg-[#39ff14]/75 text-[#0b0417] shadow-[0_0_16px_rgba(57,255,20,0.65)]'
               : 'border-[#7c4dff]/70 bg-[#1a0c38]/45 text-[#f4f0ff]/85'
           }`}
         >
-          <ChevronRight className="h-[52%] w-[52%]" strokeWidth={3} />
+          <ChevronRight className="h-[62%] w-[62%]" strokeWidth={3} />
         </div>
       </div>
 
@@ -122,15 +122,15 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
           if (jumpPointerIdRef.current === e.pointerId) releaseJump();
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`game-lock pointer-events-auto flex flex-col items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
+        className={`game-lock pointer-events-auto flex flex-col items-center justify-center gap-0.5 rounded-2xl border-2 p-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
           jumping
             ? 'scale-92 border-white/95 bg-[#ff2e54]/85 text-white shadow-[0_0_18px_rgba(255,46,84,0.75)]'
             : 'border-[#ffc2ce]/75 bg-[#ff2e54]/45 text-white/90'
         }`}
         aria-label="Jump Button"
       >
-        <ArrowUp className="h-[46%] w-[46%]" strokeWidth={3} />
-        <span className="font-pixel text-[8px] font-bold leading-none">{jumpLabel}</span>
+        <ArrowUp className="h-[52%] w-[52%]" strokeWidth={3} />
+        <span className="font-pixel text-[9px] font-bold leading-none">{jumpLabel}</span>
       </button>
     </div>
   );
