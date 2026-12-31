@@ -1,3 +1,5 @@
+import { TOTAL_LEVELS } from '../game/store';
+
 export interface Translations {
   brand: string;
   navLobby: string;
@@ -14,14 +16,12 @@ export interface Translations {
   clears: string;
   coins: string;
   timeLabel: string;
-  skipLevel: string;
+  purchasesAndroidOnly: string;
   lobbyTagline: string;
   lobbySubtitle: string;
   lobbyUnlockHint: string;
   shopTitle: string;
   shopSubtitle: string;
-  watchAdCoins: string;
-  adCooldownLabel: string;
   selected: string;
   select: string;
   buyWithCoins: string;
@@ -32,13 +32,8 @@ export interface Translations {
   walletRestore: string;
   walletHistoryTitle: string;
   walletNoHistory: string;
-  walletSandboxNote: string;
   billingModeNative: string;
-  billingModeSandbox: string;
-  billingConfirmTitle: string;
-  billingConfirmDesc: string;
-  billingPay: string;
-  billingCancel: string;
+  billingAndroidNote: string;
   purchaseSuccess: string;
   purchaseCanceled: string;
   purchasePending: string;
@@ -54,11 +49,6 @@ export interface Translations {
   profileActiveHero: string;
   levelSelectTitle: string;
   unlockPrevHint: string;
-  adModalTitle: string;
-  adModalCoinsDesc: string;
-  adReady: string;
-  claimReward: string;
-  cancel: string;
   levelClearKicker: string;
   levelClearTitle: string;
   nextLevel: string;
@@ -79,8 +69,6 @@ export interface Translations {
   clearTauntsLow: string[];
   clearTauntsHigh: string[];
   jumpBtn: string;
-  adRewardNotice: string;
-  adCooldownNotice: string;
   coinEarnRule: string;
   worldsLabel: string;
   worldLabel: string;
@@ -113,62 +101,48 @@ export const TEXT: Translations = {
   clears: 'Wins',
   coins: 'Coins',
   timeLabel: 'Time',
-  skipLevel: 'Skip Level',
+  purchasesAndroidOnly: 'Purchases are available in the Android app',
   lobbyTagline: '2D Pixel Rage-Bait Platformer',
   lobbySubtitle:
     'The floor lies. Ceilings drop. Doors sprint away. One jump only — good luck pretending that helps.',
   lobbyUnlockHint:
-    'Normal clears pay 0 coins. Earn coins via ads (+10), Daily Challenge (+25), or Wallet packs.',
+    'Normal clears pay 0 coins. Unlock coin packs and heroes via Google Play in the Android app.',
   shopTitle: 'Character Shop',
   shopSubtitle:
-    'Spend coins or Play Billing to look stylish while falling into spikes. Nothing premium is free.',
-  watchAdCoins: 'Watch Ad (+10)',
-  adCooldownLabel: 'Cooldown',
+    'Spend coins or unlock heroes via Google Play Billing to fall into spikes in style.',
   selected: 'Equipped',
   select: 'Equip',
   buyWithCoins: 'Coins',
   buyNow: 'Buy',
   walletTitle: 'Wallet & Billing',
   walletBalance: 'Coin Balance',
-  walletPacksTitle: 'In-App Products (Play Billing)',
+  walletPacksTitle: 'Google Play Products',
   walletRestore: 'Restore Purchases',
   walletHistoryTitle: 'Purchase History',
-  walletNoHistory: 'No receipts yet. Your impulse buys will appear here.',
-  walletSandboxNote:
-    'Uses a local Play Billing sandbox in browsers and hooks into native Android BillingClient in WebViews.',
-  billingModeNative: 'Native Play Billing Connected',
-  billingModeSandbox: 'Play Billing Sandbox Mode',
-  billingConfirmTitle: 'Confirm Purchase',
-  billingConfirmDesc:
-    'Finish this test purchase? Pick a sandbox billing response below.',
-  billingPay: 'Pay Now',
-  billingCancel: 'Cancel',
+  walletNoHistory: 'No Google Play receipts yet.',
+  billingModeNative: 'Google Play Billing Connected',
+  billingAndroidNote: 'Purchases are available in the Android app via Google Play Billing.',
   purchaseSuccess: 'Boom! Unlocked and ready to suffer in style.',
   purchaseCanceled: 'Purchase canceled. Wallet lives to fight another day.',
   purchasePending: 'Purchase pending confirmation.',
   purchaseError: 'Purchase failed. Blame the floor.',
   restoredCount: 'Purchases restored:',
-  insufficientCoins: 'Not enough coins. Watch an ad (+10) or hit the Wallet.',
+  insufficientCoins: 'Not enough coins. Grab a coin pack in the Android app.',
   profileTitle: 'Player Profile',
   profileNameLabel: 'Player Name',
   profileSave: 'Save',
   profileSaved: 'Saved!',
   profileReset: 'Reset Progress',
-  profileResetHint: 'Wipe all levels, coins, and unlocked heroes',
+  profileResetHint: 'Reset levels & stats (Google Play purchases are kept and restored)',
   profileActiveHero: 'Active Hero',
   levelSelectTitle: 'Level Select',
   unlockPrevHint: 'Beat the previous trap room first',
-  adModalTitle: 'Playing Rewarded Ad',
-  adModalCoinsDesc: 'Stare politely at the countdown for +10 shiny coins.',
-  adReady: 'Ready',
-  claimReward: 'Claim +10 Coins',
-  cancel: 'Cancel',
   levelClearKicker: 'Against All Odds',
   levelClearTitle: 'Level Clear!',
   nextLevel: 'Next Level',
   replayLevel: 'Replay',
   homeBtn: 'Home',
-  victoryKicker: 'All 20 Levels Cleared!',
+  victoryKicker: `All ${TOTAL_LEVELS} Levels Cleared!`,
   victoryTitle: 'You Survived!',
   victorySubtitle:
     'You outsmarted 4 worlds of lying floors, runaway doors, and spiteful spikes.',
@@ -216,19 +190,17 @@ export const TEXT: Translations = {
     'Even the spikes got tired of winning.',
   ],
   jumpBtn: 'JUMP',
-  adRewardNotice: '+10 coins collected!',
-  adCooldownNotice: 'Hold on — ad cooldown active.',
-  coinEarnRule: 'Coins: Ads (+10), Daily win (+25), or Coin Packs.',
-  worldsLabel: '4 Worlds · 20 Levels',
+  coinEarnRule: 'Coins: Google Play coin packs (Android app).',
+  worldsLabel: `4 Worlds · ${TOTAL_LEVELS} Levels`,
   worldLabel: 'World',
   dailyTitle: 'Daily Challenge',
   dailySubtitle:
-    'A fresh trap room every day. One shot daily — beat it for +25 Coins!',
+    'A fresh trap room every day. One shot daily — beat it for a badge & streak!',
   dailyPlay: 'Play Today',
   dailyPlayedToday: 'Done Today — Back Tomorrow',
-  dailyWonToday: 'Won Today (+25)',
-  dailyRewardLabel: '+25 Coin Reward',
-  dailyRewardEarned: '+25 Daily Coins claimed!',
+  dailyWonToday: 'Badge Earned Today',
+  dailyRewardLabel: 'Badge & Streak',
+  dailyRewardEarned: 'Daily Badge Earned!',
   dailyLockNotice: "You already used today's Daily Challenge. Come back tomorrow!",
   shareWhatsApp: 'Share on WhatsApp',
   shareCardTag: 'BRAG CARD',
@@ -254,7 +226,7 @@ export function buildWhatsAppShareUrl(
 ): string {
   const deathWord = deaths === 1 ? 'death' : 'deaths';
   const msg = isVictory
-    ? `Bewafa Floor — ALL 20 LEVELS CLEARED!\n${deaths} ${deathWord}${timeStr ? ` · ${timeStr}` : ''}\n"${taunt}"\nThink you can survive with fewer deaths?`
+    ? `Bewafa Floor — ALL ${TOTAL_LEVELS} LEVELS CLEARED!\n${deaths} ${deathWord}${timeStr ? ` · ${timeStr}` : ''}\n"${taunt}"\nThink you can survive with fewer deaths?`
     : `Bewafa Floor — ${levelLabel}\n${deaths} ${deathWord}${timeStr ? ` · ${timeStr}` : ''}\n"${taunt}"\nCan you beat my run?`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }

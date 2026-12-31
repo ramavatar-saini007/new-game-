@@ -1,8 +1,7 @@
 import React from 'react';
-import { Calendar, Coins, Grid2X2, Play, ShoppingBag, User, Wallet } from 'lucide-react';
+import { Award, Calendar, Coins, Flame, Grid2X2, Play, ShoppingBag, User, Wallet } from 'lucide-react';
 import { TopNav } from './TopNav';
 import {
-  DAILY_REWARD_COINS,
   getCharacterById,
   type AppScreenState,
   type PlayerProfile,
@@ -120,12 +119,25 @@ export const LobbyLayer: React.FC<LobbyLayerProps> = ({
               }`}
             >
               <Calendar className="h-4 w-4" />
-              <span className="font-body">
-                {dailyAvailable
-                  ? `${t.dailyTitle} (+${DAILY_REWARD_COINS})`
-                  : dailyWon
-                    ? t.dailyWonToday
-                    : t.dailyPlayedToday}
+              <span className="font-body inline-flex items-center gap-1.5">
+                {dailyAvailable ? (
+                  <>
+                    <span>{t.dailyTitle}</span>
+                    {profile.dailyStreak > 0 && (
+                      <span className="inline-flex items-center gap-0.5 text-xs font-extrabold">
+                        <Flame className="h-3.5 w-3.5" />
+                        {profile.dailyStreak}
+                      </span>
+                    )}
+                  </>
+                ) : dailyWon ? (
+                  <>
+                    <Award className="h-3.5 w-3.5 text-[#39ff14]" />
+                    <span>{t.dailyWonToday}</span>
+                  </>
+                ) : (
+                  <span>{t.dailyPlayedToday}</span>
+                )}
               </span>
             </button>
             <button

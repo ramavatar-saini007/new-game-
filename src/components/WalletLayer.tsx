@@ -44,14 +44,16 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
         {/* Balance Header */}
         <div className="flex flex-col justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-6 sm:flex-row sm:items-end">
           <div className="min-w-0 space-y-1.5">
-            <p className="font-body text-xs font-bold text-[#ff2e54]">
-              {isNativeBridge ? t.billingModeNative : t.billingModeSandbox}
-            </p>
+            {isNativeBridge && (
+              <p className="font-body text-xs font-bold text-[#39ff14]">
+                {t.billingModeNative}
+              </p>
+            )}
             <h1 className="font-pixel text-xl font-bold text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">
               {t.walletTitle}
             </h1>
             <p className="font-body max-w-xl text-xs font-semibold leading-relaxed text-[#d8b4fe]">
-              {t.coinEarnRule} {t.walletSandboxNote}
+              {isNativeBridge ? t.coinEarnRule : t.billingAndroidNote}
             </p>
           </div>
 
@@ -125,7 +127,7 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
                     >
                       <CreditCard className="h-4 w-4" />
                       <span className="font-body">
-                        {t.buyNow} · {p.formattedPrice}
+                        {p.formattedPrice ? `${t.buyNow} · ${p.formattedPrice}` : t.buyNow}
                       </span>
                     </button>
                   )}

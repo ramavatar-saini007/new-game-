@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Clock,
-  FastForward,
   Grid2X2,
   Home,
   Maximize2,
@@ -21,14 +20,12 @@ import { ProfileLayer } from './components/ProfileLayer';
 import { ShopLayer } from './components/ShopLayer';
 import { WalletLayer } from './components/WalletLayer';
 import { LevelSelectLayer } from './components/LevelSelectLayer';
-import { BillingModal } from './components/BillingModal';
 import { VirtualControls } from './components/VirtualControls';
 import { LevelClearModal, formatTime } from './components/LevelClearModal';
 import { RotatePrompt } from './components/RotatePrompt';
 import {
   playBilling,
   type BillingPurchase,
-  type BillingResponseCode,
   type InAppProduct,
 } from './billing/playBilling';
 import { buildWhatsAppShareUrl, pickClearTaunt, TEXT } from './i18n/translations';
@@ -36,10 +33,10 @@ import { retroAudio } from './game/audio';
 import { RageBaitEngine } from './game/engine';
 import { generateDailyChallengeLevel, LEVELS, WORLD_THEMES } from './game/levels';
 import {
-  AD_COIN_REWARD,
-  DAILY_REWARD_COINS,
+  computeLevelStars,
   DEFAULT_PROFILE,
   getTodayDateKey,
+  getYesterdayDateKey,
   loadProfile,
   saveProfile,
   type AppScreenState,
@@ -52,9 +49,11 @@ interface LevelClearInfo {
   levelIndex: number;
   levelDeaths: number;
   levelElapsedSec: number;
+  stars: number;
   taunt: string;
   isDaily: boolean;
-  dailyRewardCoins: number;
+  dailyBadgeEarned: boolean;
+  dailyStreak: number;
 }
 
 interface VictoryStats {
@@ -72,6 +71,7 @@ export default function App() {
   const pendingDailyRef = useRef<LevelDef | null>(null);
   const selectedCharRef = useRef<string>('classic');
   const dailyWonDateRef = useRef<string>('');
+  const dailyStreakRef = useRef<number>(0);
 
   const [screen, setScreen] = useState<AppScreenState>('LOBBY');
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
@@ -85,16 +85,18 @@ export default function App() {
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const [products] = useState<InAppProduct[]>(() => playBilling.queryProductDetails());
+  const [products, setProducts] = useState<InAppProduct[]>(() =>
+    playBilling.queryProductDetails()
+  );
   const [billingHistory, setBillingHistory] = useState<BillingPurchase[]>(() =>
     playBilling.getHistory()
   );
-  const [pendingProduct, setPendingProduct] = useState<InAppProduct | null>(null);
   const [notice, setNotice] = useState('');
 
   const t = TEXT;
   selectedCharRef.current = profile.selectedCharacter;
   dailyWonDateRef.current = profile.dailyWonDate;
+  dailyStreakRef.current = profile.dailyStreak;
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -120,7 +122,14 @@ export default function App() {
     engineRef.current?.setCharacter(profile.selectedCharacter);
   }, [profile]);
 
-  // Centralized Google Play Billing purchase response handler
+  // Listen for live localized product prices pushed from Google Play Billing
+  useEffect(() => {
+    return playBilling.onProductsUpdated((nextProducts) => {
+      setProducts([...nextProducts]);
+    });
+  }, []);
+
+  // Centralized Google Play Billing purchase response handler (native AndroidPlayBilling only)
   useEffect(() => {
     const unsubscribe = playBilling.onPurchasesUpdated((purchase) => {
       setBillingHistory(playBilling.getHistory());
@@ -193,20 +202,35 @@ export default function App() {
         },
         onLevelClear: (levelIdx, levelDeaths, levelElapsedSec, isFinalLevel, isDaily) => {
           const today = getTodayDateKey();
+          const yesterday = getYesterdayDateKey();
           const clearTaunt = pickClearTaunt(
             levelDeaths,
             levelIdx + levelDeaths + Math.floor(levelElapsedSec)
           );
 
           if (isDaily) {
-            const rewardEarned = dailyWonDateRef.current === today ? 0 : DAILY_REWARD_COINS;
+            // Daily Challenge awards a badge and streak count (0 coins)
+            const earnedBadge = dailyWonDateRef.current !== today;
+            const nextStreak = earnedBadge
+              ? dailyWonDateRef.current === yesterday
+                ? dailyStreakRef.current + 1
+                : 1
+              : dailyStreakRef.current;
             dailyWonDateRef.current = today;
+            dailyStreakRef.current = nextStreak;
+
             setProfile((prev) => {
               const alreadyWonToday = prev.dailyWonDate === today;
+              const streak = alreadyWonToday
+                ? prev.dailyStreak
+                : prev.dailyWonDate === yesterday
+                  ? prev.dailyStreak + 1
+                  : 1;
               return {
                 ...prev,
-                coins: alreadyWonToday ? prev.coins : prev.coins + DAILY_REWARD_COINS,
                 dailyWonDate: today,
+                dailyStreak: streak,
+                dailyBadges: alreadyWonToday ? prev.dailyBadges : prev.dailyBadges + 1,
                 totalClears: prev.totalClears + 1,
               };
             });
@@ -214,17 +238,20 @@ export default function App() {
               levelIndex: 0,
               levelDeaths,
               levelElapsedSec,
+              stars: 0,
               taunt: clearTaunt,
               isDaily: true,
-              dailyRewardCoins: rewardEarned,
+              dailyBadgeEarned: earnedBadge,
+              dailyStreak: nextStreak,
             });
-            if (rewardEarned > 0) {
+            if (earnedBadge) {
               showNotice(t.dailyRewardEarned);
             }
             return;
           }
 
-          // Regular level clears award 0 coins
+          // Regular level clears award 0 coins and save best 1..3 star rating offline
+          const earnedStars = computeLevelStars(levelDeaths, levelElapsedSec);
           setProfile((prev) => {
             const alreadyCleared = prev.clearedLevels.includes(levelIdx);
             const nextCleared = alreadyCleared
@@ -234,10 +261,15 @@ export default function App() {
               prev.unlockedLevels,
               Math.min(LEVELS.length, levelIdx + 2)
             );
+            const bestStars = Math.max(prev.levelStars[levelIdx] ?? 0, earnedStars);
             return {
               ...prev,
               clearedLevels: nextCleared,
               unlockedLevels: nextUnlocked,
+              levelStars: {
+                ...prev.levelStars,
+                [levelIdx]: bestStars,
+              },
               totalClears: prev.totalClears + 1,
             };
           });
@@ -247,9 +279,11 @@ export default function App() {
               levelIndex: levelIdx,
               levelDeaths,
               levelElapsedSec,
+              stars: earnedStars,
               taunt: clearTaunt,
               isDaily: false,
-              dailyRewardCoins: 0,
+              dailyBadgeEarned: false,
+              dailyStreak: 0,
             });
           }
         },
@@ -343,18 +377,6 @@ export default function App() {
     engineRef.current?.replayCurrentLevel();
   };
 
-  const handleSkipLevel = () => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    const currentIdx = snap?.levelIndex ?? 0;
-    setProfile((prev) => ({
-      ...prev,
-      unlockedLevels: Math.max(prev.unlockedLevels, Math.min(LEVELS.length, currentIdx + 2)),
-    }));
-    setLevelClearInfo(null);
-    engine.skipLevel();
-  };
-
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
       try {
@@ -372,20 +394,17 @@ export default function App() {
   };
 
   const handleInitiatePurchase = (product: InAppProduct) => {
-    const launchedNative = playBilling.launchNativeFlowIfAvailable(product.productId);
+    const launchedNative = playBilling.launchNativeFlow(product.productId);
     if (!launchedNative) {
-      setPendingProduct(product);
+      showNotice(t.purchasesAndroidOnly);
     }
   };
 
-  const handleSandboxResponse = (code: BillingResponseCode) => {
-    if (!pendingProduct) return;
-    const productId = pendingProduct.productId;
-    setPendingProduct(null);
-    playBilling.handlePurchaseResponse(productId, code);
-  };
-
   const handleRestorePurchases = () => {
+    if (!playBilling.isNativeBridge) {
+      showNotice(t.purchasesAndroidOnly);
+      return;
+    }
     const owned = playBilling.restoreOwnedNonConsumables();
     if (owned.length > 0) {
       setProfile((prev) => {
@@ -420,20 +439,23 @@ export default function App() {
     showNotice(t.purchaseSuccess);
   };
 
-  const handleEarnAdCoins = () => {
-    const now = Date.now();
-    setProfile((prev) => ({
-      ...prev,
-      coins: prev.coins + AD_COIN_REWARD,
-      lastAdRewardAt: now,
-    }));
-    showNotice(t.adRewardNotice);
-  };
-
   const handleResetProgress = () => {
-    playBilling.clearHistory();
-    setBillingHistory([]);
-    setProfile({ ...DEFAULT_PROFILE });
+    // Keep Google Play purchases and restore owned non-consumables
+    const owned = playBilling.restoreOwnedNonConsumables();
+    const nextChars = new Set<string>(DEFAULT_PROFILE.unlockedCharacters);
+    let nextLevels = DEFAULT_PROFILE.unlockedLevels;
+    for (const id of owned) {
+      const meta = playBilling.getProduct(id);
+      if (meta?.unlocksCharacterId) nextChars.add(meta.unlocksCharacterId);
+      if (meta?.unlocksAllLevels) nextLevels = LEVELS.length;
+    }
+    setProfile({
+      ...DEFAULT_PROFILE,
+      clearedLevels: [],
+      levelStars: {},
+      unlockedCharacters: Array.from(nextChars),
+      unlockedLevels: nextLevels,
+    });
   };
 
   const showMobileBottomNav =
@@ -530,7 +552,6 @@ export default function App() {
             }
             onBuyCharacterCoins={handleBuyCharacterCoins}
             onBuyProduct={handleInitiatePurchase}
-            onEarnAdCoins={handleEarnAdCoins}
           />
         )}
 
@@ -618,17 +639,6 @@ export default function App() {
                       <Share2 className="h-3.5 w-3.5" />
                     </a>
                   )}
-                {(snap?.levelDeaths ?? 0) >= 3 &&
-                  !snap?.isDaily &&
-                  (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
-                    <button
-                      onClick={handleSkipLevel}
-                      className="arcade-btn-green mr-1 flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap sm:text-xs"
-                    >
-                      <FastForward className="h-3.5 w-3.5" />
-                      <span>{t.skipLevel}</span>
-                    </button>
-                  )}
                 <button
                   onClick={() => engineRef.current?.toggleMute()}
                   className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
@@ -691,9 +701,11 @@ export default function App() {
                 }
                 levelDeaths={levelClearInfo.levelDeaths}
                 levelElapsedSec={levelClearInfo.levelElapsedSec}
+                stars={levelClearInfo.stars}
                 taunt={levelClearInfo.taunt}
                 isDaily={levelClearInfo.isDaily}
-                dailyRewardCoins={levelClearInfo.dailyRewardCoins}
+                dailyBadgeEarned={levelClearInfo.dailyBadgeEarned}
+                dailyStreak={levelClearInfo.dailyStreak}
                 shareUrl={clearedShareUrl}
                 t={t}
                 onNextLevel={handleNextLevel}
@@ -831,13 +843,14 @@ export default function App() {
         </nav>
       )}
 
-      {/* Play Billing Sandbox Modal */}
-      <BillingModal
-        product={pendingProduct}
-        t={t}
-        onRespond={handleSandboxResponse}
-        onClose={() => setPendingProduct(null)}
-      />
+      {/* Global Notice Toast */}
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
+          <div className="animate-pop-in rounded-xl border-[3px] border-[#39ff14] bg-[#132917]/95 px-4 py-2.5 text-center text-xs font-bold text-[#b8ffab] shadow-lg">
+            {notice}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

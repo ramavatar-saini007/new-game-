@@ -2,10 +2,7 @@ export type AppScreenState = 'LOBBY' | 'PROFILE' | 'SHOP' | 'WALLET' | 'LEVEL_SE
 
 export type UnlockMethod = 'free' | 'coins';
 
-export const TOTAL_LEVELS = 20;
-export const AD_COIN_REWARD = 10;
-export const AD_COOLDOWN_MS = 60_000;
-export const DAILY_REWARD_COINS = 25;
+export const TOTAL_LEVELS = 80;
 
 export function getTodayDateKey(): string {
   const now = new Date();
@@ -13,6 +10,21 @@ export function getTodayDateKey(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function getYesterdayDateKey(): string {
+  const now = new Date();
+  now.setDate(now.getDate() - 1);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function computeLevelStars(deaths: number, elapsedSec: number): 1 | 2 | 3 {
+  if (deaths === 0 && elapsedSec <= 25) return 3;
+  if (deaths <= 3 && elapsedSec <= 45) return 2;
+  return 1;
 }
 
 export interface CharacterDef {
@@ -31,15 +43,17 @@ export interface CharacterDef {
 export interface PlayerProfile {
   name: string;
   coins: number;
-  unlockedLevels: number; // highest 1-based level count unlocked (1..20)
+  unlockedLevels: number; // highest 1-based level count unlocked (1..80)
   clearedLevels: number[];
   unlockedCharacters: string[];
   selectedCharacter: string;
   totalDeaths: number;
   totalClears: number;
-  lastAdRewardAt: number;
   dailyPlayedDate: string; // YYYY-MM-DD when user spent today's 1 daily attempt
-  dailyWonDate: string; // YYYY-MM-DD when user claimed today's daily reward
+  dailyWonDate: string; // YYYY-MM-DD when user earned today's daily badge
+  dailyStreak: number;
+  dailyBadges: number;
+  levelStars: Record<number, number>; // best 1..3 stars per 0-based level index
 }
 
 export const CHARACTERS: CharacterDef[] = [
@@ -101,9 +115,11 @@ export const DEFAULT_PROFILE: PlayerProfile = {
   selectedCharacter: 'classic',
   totalDeaths: 0,
   totalClears: 0,
-  lastAdRewardAt: 0,
   dailyPlayedDate: '',
   dailyWonDate: '',
+  dailyStreak: 0,
+  dailyBadges: 0,
+  levelStars: {},
 };
 
 const PROFILE_STORAGE_KEY = 'bewafa_floor_profile_v1';
@@ -131,12 +147,20 @@ export function loadProfile(): PlayerProfile {
         typeof parsed.selectedCharacter === 'string' ? parsed.selectedCharacter : 'classic',
       totalDeaths: typeof parsed.totalDeaths === 'number' ? parsed.totalDeaths : 0,
       totalClears: typeof parsed.totalClears === 'number' ? parsed.totalClears : 0,
-      lastAdRewardAt:
-        typeof parsed.lastAdRewardAt === 'number' && parsed.lastAdRewardAt > 0
-          ? parsed.lastAdRewardAt
-          : 0,
       dailyPlayedDate: typeof parsed.dailyPlayedDate === 'string' ? parsed.dailyPlayedDate : '',
       dailyWonDate: typeof parsed.dailyWonDate === 'string' ? parsed.dailyWonDate : '',
+      dailyStreak:
+        typeof parsed.dailyStreak === 'number' && parsed.dailyStreak >= 0
+          ? Math.floor(parsed.dailyStreak)
+          : 0,
+      dailyBadges:
+        typeof parsed.dailyBadges === 'number' && parsed.dailyBadges >= 0
+          ? Math.floor(parsed.dailyBadges)
+          : 0,
+      levelStars:
+        parsed.levelStars && typeof parsed.levelStars === 'object'
+          ? (parsed.levelStars as Record<number, number>)
+          : {},
     };
   } catch {
     return { ...DEFAULT_PROFILE };

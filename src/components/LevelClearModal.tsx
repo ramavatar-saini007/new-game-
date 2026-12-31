@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   ArrowRight,
+  Award,
   Clock,
-  Coins,
+  Flame,
   Home,
   RotateCcw,
   Share2,
   Skull,
+  Star,
   Trophy,
 } from 'lucide-react';
 import { retroAudio } from '../game/audio';
@@ -17,9 +19,11 @@ interface LevelClearModalProps {
   levelName: string;
   levelDeaths: number;
   levelElapsedSec: number;
+  stars: number;
   taunt: string;
   isDaily?: boolean;
-  dailyRewardCoins?: number;
+  dailyBadgeEarned?: boolean;
+  dailyStreak?: number;
   shareUrl: string;
   t: Translations;
   onNextLevel: () => void;
@@ -41,9 +45,11 @@ export const LevelClearModal: React.FC<LevelClearModalProps> = ({
   levelName,
   levelDeaths,
   levelElapsedSec,
+  stars,
   taunt,
   isDaily = false,
-  dailyRewardCoins = 0,
+  dailyBadgeEarned = false,
+  dailyStreak = 0,
   shareUrl,
   t,
   onNextLevel,
@@ -63,10 +69,36 @@ export const LevelClearModal: React.FC<LevelClearModalProps> = ({
           </h2>
         </div>
 
-        {isDaily && dailyRewardCoins > 0 && (
-          <div className="mx-auto mt-2.5 inline-flex items-center gap-1.5 rounded-lg border-2 border-[#ffe600] bg-[#1e1603] px-3 py-1 text-xs font-bold text-[#ffe600]">
-            <Coins className="h-3.5 w-3.5" />
-            <span>{t.dailyRewardEarned}</span>
+        {/* 3-Star Rating Display for Regular Levels */}
+        {!isDaily && (
+          <div
+            className="mt-2.5 flex items-center justify-center gap-2"
+            aria-label={`${stars} out of 3 stars`}
+          >
+            {[1, 2, 3].map((n) => (
+              <Star
+                key={n}
+                className={`h-7 w-7 transition sm:h-8 sm:w-8 ${
+                  n <= stars
+                    ? 'fill-[#ffe600] text-[#ffe600] drop-shadow-[0_0_10px_rgba(255,230,0,0.75)]'
+                    : 'text-[#4c2d8a]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Daily Challenge Badge & Streak Reward */}
+        {isDaily && (
+          <div className="mx-auto mt-2.5 inline-flex items-center gap-3 rounded-lg border-2 border-[#ffe600] bg-[#1e1603] px-3 py-1.5 text-xs font-bold text-[#ffe600]">
+            <span className="inline-flex items-center gap-1">
+              <Award className="h-4 w-4" />
+              <span>{dailyBadgeEarned ? t.dailyRewardEarned : t.dailyWonToday}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#ffb703]">
+              <Flame className="h-4 w-4" />
+              <span>{dailyStreak}</span>
+            </span>
           </div>
         )}
 
