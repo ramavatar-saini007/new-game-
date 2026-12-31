@@ -43,17 +43,18 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
   };
 
   const btnSizeStyle: React.CSSProperties = {
-    width: 'clamp(48px, 13.5dvh, 72px)',
-    height: 'clamp(48px, 13.5dvh, 72px)',
+    width: 'clamp(48px, min(13.5vh, 10vw), 72px)',
+    height: 'clamp(48px, min(13.5vh, 10vw), 72px)',
+    flexShrink: 0,
   };
 
   return (
     <div
       className="game-lock pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between"
       style={{
-        paddingLeft: 'max(6px, env(safe-area-inset-left))',
-        paddingRight: 'max(6px, env(safe-area-inset-right))',
-        paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(1vw, env(safe-area-inset-left))',
+        paddingRight: 'max(1vw, env(safe-area-inset-right))',
+        paddingBottom: 'max(1.5vh, env(safe-area-inset-bottom))',
       }}
     >
       {/* Left Corner: Semi-Transparent Responsive Left/Right Pad */}
@@ -76,7 +77,8 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
           if (movePointerIdRef.current === e.pointerId) resetMove();
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className="game-lock pointer-events-auto flex items-center gap-1"
+        className="game-lock pointer-events-auto flex shrink-0 items-center"
+        style={{ gap: 'max(4px, 0.7vw)' }}
         aria-label="Movement Controls"
       >
         <div

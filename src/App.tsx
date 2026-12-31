@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Share2,
   ShoppingBag,
+  SkipForward,
   Skull,
   Trophy,
   User,
@@ -44,6 +45,7 @@ import {
   type PlayerProfile,
 } from './game/store';
 import type { LevelDef, PlatformerSnapshot } from './game/types';
+import { lockLandscapeOrientation, lockPortraitOrientation } from './utils/orientation';
 
 interface LevelClearInfo {
   levelIndex: number;
@@ -400,29 +402,24 @@ export default function App() {
     };
   }, [screen, isFullscreen]);
 
-  const requestLandscapeFullscreen = async () => {
-    try {
-      const rootEl = rootRef.current as
-        | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
-        | null;
-      if (!document.fullscreenElement) {
-        if (rootEl?.requestFullscreen) {
-          await rootEl.requestFullscreen();
-        } else if (rootEl?.webkitRequestFullscreen) {
-          await rootEl.webkitRequestFullscreen();
-        }
+  // Dynamically lock portrait for all menu screens (and victory return)
+  useEffect(() => {
+    const enforceScreenOrientation = () => {
+      if (screen !== 'PLAYING') {
+        void lockPortraitOrientation();
       }
-    } catch {
-      // ignore if fullscreen is unsupported or blocked
-    }
-    try {
-      const orient = window.screen.orientation as unknown as {
-        lock?: (o: string) => Promise<void>;
-      };
-      await orient?.lock?.('landscape');
-    } catch {
-      // RotatePrompt handles fallback when orientation lock is unsupported
-    }
+    };
+    enforceScreenOrientation();
+    window.addEventListener('orientationchange', enforceScreenOrientation);
+    document.addEventListener('visibilitychange', enforceScreenOrientation);
+    return () => {
+      window.removeEventListener('orientationchange', enforceScreenOrientation);
+      document.removeEventListener('visibilitychange', enforceScreenOrientation);
+    };
+  }, [screen]);
+
+  const requestLandscapeFullscreen = async () => {
+    await lockLandscapeOrientation(rootRef.current);
   };
 
   const todayKey = getTodayDateKey();
@@ -433,7 +430,7 @@ export default function App() {
     pendingDailyRef.current = null;
     pendingLevelRef.current = Math.max(0, Math.min(LEVELS.length - 1, index));
     setLevelClearInfo(null);
-    void requestLandscapeFullscreen();
+    void lockLandscapeOrientation(rootRef.current);
     setScreen('PLAYING');
   };
 
@@ -449,13 +446,14 @@ export default function App() {
       dailyPlayedDate: todayKey,
     }));
     setLevelClearInfo(null);
-    void requestLandscapeFullscreen();
+    void lockLandscapeOrientation(rootRef.current);
     setScreen('PLAYING');
   };
 
   const handleExitToLobby = () => {
     pendingDailyRef.current = null;
     setLevelClearInfo(null);
+    void lockPortraitOrientation();
     setScreen('LOBBY');
   };
 
@@ -467,6 +465,19 @@ export default function App() {
   const handleReplayLevel = () => {
     setLevelClearInfo(null);
     engineRef.current?.replayCurrentLevel();
+  };
+
+  const handleSkipLevel = () => {
+    if (!snap || snap.isDaily) return;
+    const nextIdx = snap.levelIndex + 1;
+    setLevelClearInfo(null);
+    if (nextIdx < LEVELS.length) {
+      setProfile((prev) => ({
+        ...prev,
+        unlockedLevels: Math.max(prev.unlockedLevels, Math.min(LEVELS.length, nextIdx + 1)),
+      }));
+    }
+    engineRef.current?.skipLevel();
   };
 
   const toggleFullscreen = async () => {
@@ -594,10 +605,14 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      style={{ height: 'var(--vp-h, 100dvh)' }}
-      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0e061e] text-[#f4f0ff]"
+      style={{
+        height: 'var(--vp-h, 100dvh)',
+        maxWidth: '100vw',
+        maxHeight: 'var(--vp-h, 100dvh)',
+      }}
+      className="game-root-bounds flex w-full flex-col overflow-hidden bg-[#0e061e] text-[#f4f0ff]"
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {screen === 'LOBBY' && (
           <LobbyLayer
             profile={profile}
@@ -665,52 +680,92 @@ export default function App() {
         )}
 
         {screen === 'PLAYING' && (
-          <div className="game-lock relative flex h-full w-full flex-col overflow-hidden bg-[#0e061e]">
-            {/* Compact In-Flow Pixel Gameplay HUD (never overlaps game area or clips at top) */}
+          <div
+            className="game-lock game-root-bounds fixed inset-0 flex h-[100dvh] w-[100vw] flex-col overflow-hidden bg-[#0e061e]"
+            style={{
+              width: '100vw',
+              height: 'var(--vp-h, 100vh)',
+              maxWidth: '100vw',
+              maxHeight: 'var(--vp-h, 100vh)',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Compact In-Flow Pixel Gameplay HUD (scaled with vw/vh so items never squish or overlap) */}
             <header
-              className="z-20 flex w-full shrink-0 items-center justify-between gap-2 bg-[#0e061e]"
+              className="z-20 flex w-full shrink-0 flex-wrap items-center justify-between bg-[#0e061e]"
               style={{
-                paddingTop: 'max(4px, env(safe-area-inset-top))',
-                paddingBottom: '4px',
-                paddingLeft: 'max(8px, env(safe-area-inset-left))',
-                paddingRight: 'max(8px, env(safe-area-inset-right))',
+                columnGap: 'clamp(6px, 1vw, 12px)',
+                rowGap: 'clamp(2px, 0.8vh, 6px)',
+                paddingTop: 'max(0.8vh, env(safe-area-inset-top))',
+                paddingBottom: '0.8vh',
+                paddingLeft: 'max(1vw, env(safe-area-inset-left))',
+                paddingRight: 'max(1vw, env(safe-area-inset-right))',
               }}
             >
-              <div className="flex min-w-0 shrink items-center gap-1.5 rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 px-2 py-1 leading-normal sm:gap-2 sm:rounded-xl sm:border-[3px] sm:px-2.5">
+              <div
+                className="flex shrink-0 items-center rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 leading-normal sm:rounded-xl sm:border-[3px]"
+                style={{
+                  gap: 'clamp(4px, 0.9vw, 8px)',
+                  padding: 'clamp(3px, 0.8vh, 6px) clamp(6px, 1.2vw, 10px)',
+                }}
+              >
                 <button
                   onClick={handleExitToLobby}
-                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
+                  className="shrink-0 rounded-md p-[clamp(2px,0.6vh,5px)] text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
                   aria-label="Home"
                 >
-                  <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <Home className="h-[clamp(14px,3.6vh,18px)] w-[clamp(14px,3.6vh,18px)]" />
                 </button>
                 <span
                   style={{ color: snap?.isDaily ? '#ffe600' : activeWorldAccent }}
-                  className="font-pixel truncate text-[10px] font-bold leading-normal whitespace-nowrap sm:text-xs"
+                  className="font-pixel shrink-0 text-[clamp(9px,2.5vh,12px)] font-bold leading-normal whitespace-nowrap"
                 >
                   {snap?.isDaily ? 'DAILY' : `L${(snap?.levelIndex ?? 0) + 1}`}
                 </span>
                 {snap?.controlsReversed && (
-                  <span className="shrink-0 rounded bg-[#ff2e54] px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-white">
+                  <span className="shrink-0 rounded bg-[#ff2e54] px-1 py-0.5 font-mono text-[clamp(9px,2.3vh,11px)] font-bold leading-none text-white">
                     ⇄
                   </span>
                 )}
                 <span className="shrink-0 text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                <span className="font-mono flex shrink-0 items-center gap-1 text-[11px] font-bold leading-normal tabular-nums text-[#ff2e54] whitespace-nowrap sm:text-xs">
-                  <Skull className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                <span className="font-mono flex shrink-0 items-center gap-1 text-[clamp(10px,2.7vh,13px)] font-bold leading-normal tabular-nums text-[#ff2e54] whitespace-nowrap">
+                  <Skull className="h-[clamp(12px,3vh,15px)] w-[clamp(12px,3vh,15px)] shrink-0" />
                   <span>{snap?.levelDeaths ?? 0}</span>
                 </span>
                 <span className="shrink-0 text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                <span className="font-mono shrink-0 text-[11px] font-bold leading-normal tabular-nums text-[#f4f0ff] whitespace-nowrap sm:text-xs">
+                <span className="font-mono shrink-0 text-[clamp(10px,2.7vh,13px)] font-bold leading-normal tabular-nums text-[#f4f0ff] whitespace-nowrap">
                   {formatTime(snap?.levelElapsedSec ?? 0)}
                 </span>
               </div>
 
-              <div className="flex shrink-0 items-center gap-0.5 rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 px-1.5 py-1 leading-normal sm:gap-1 sm:rounded-xl sm:border-[3px]">
+              {/* Auto Skip Level Button (appears after 3 deaths in regular levels, never overlaps touch controls or canvas) */}
+              {!snap?.isDaily &&
+                !levelClearInfo &&
+                (snap?.levelDeaths ?? 0) >= 3 &&
+                (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
+                  <button
+                    onClick={handleSkipLevel}
+                    className="order-last mx-auto flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-[#ffe600] bg-[#2e1e04] font-pixel text-[clamp(9px,2.2vh,11px)] font-bold leading-normal text-[#ffe600] whitespace-nowrap shadow-[0_2px_0_#9b8200] transition hover:bg-[#422b06] active:translate-y-0.5 sm:order-none sm:mx-0 sm:rounded-xl sm:border-[3px]"
+                    style={{
+                      padding: 'clamp(3px, 0.9vh, 6px) clamp(8px, 1.4vw, 12px)',
+                    }}
+                  >
+                    <SkipForward className="h-[clamp(13px,3.2vh,16px)] w-[clamp(13px,3.2vh,16px)] shrink-0" />
+                    <span>{t.skipLevelLabel.toUpperCase()}</span>
+                  </button>
+                )}
+
+              <div
+                className="flex shrink-0 items-center rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 leading-normal sm:rounded-xl sm:border-[3px]"
+                style={{
+                  gap: 'clamp(2px, 0.5vw, 6px)',
+                  padding: 'clamp(3px, 0.8vh, 6px) clamp(5px, 1vw, 8px)',
+                }}
+              >
                 {(snap?.levelDeaths ?? 0) >= 3 &&
                   (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
                     <a

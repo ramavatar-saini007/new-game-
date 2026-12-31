@@ -479,7 +479,7 @@ const RAW_LEVELS: RawLevelSpec[] = [
     hint: 'Jump early. Thank me later.',
     grid: GRID_FLAT_PIT,
     traps: [
-      hSpike('w0_2_s1', 5, 9, 'First Spike'),
+      { ...hSpike('w0_2_s1', 6, 9, 'First Spike', 2.0), triggerCol: 4.5 },
       vPlat('w0_2_vp1', 8.5, 10, 0.36, 'Weak Tile'),
     ],
   },

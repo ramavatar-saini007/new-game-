@@ -5,6 +5,7 @@ import { LEVELS, WORLD_THEMES } from '../game/levels';
 import { type AppScreenState, type PlayerProfile } from '../game/store';
 import type { LevelDef } from '../game/types';
 import type { Translations } from '../i18n/translations';
+import { useOrientationLock } from '../utils/orientation';
 
 interface LevelSelectLayerProps {
   profile: PlayerProfile;
@@ -39,6 +40,7 @@ export const LevelSelectLayer: React.FC<LevelSelectLayerProps> = ({
   onSelectLevel,
   onPlayDaily,
 }) => {
+  useOrientationLock('portrait');
   const levelsPerWorld = Math.max(1, Math.floor(LEVELS.length / WORLD_THEMES.length));
   const defaultWorld = Math.min(
     WORLD_THEMES.length - 1,
@@ -135,18 +137,25 @@ export const LevelSelectLayer: React.FC<LevelSelectLayerProps> = ({
     <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
       <TopNav screen="LEVEL_SELECT" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-20 sm:gap-5 sm:px-8 sm:py-6 md:pb-8">
+      <main
+        className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-4 overflow-y-auto pt-4 sm:gap-5 sm:py-6 md:pb-8"
+        style={{
+          paddingLeft: 'max(14px, env(safe-area-inset-left))',
+          paddingRight: 'max(14px, env(safe-area-inset-right))',
+          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+        }}
+      >
         {/* Header */}
-        <div className="flex items-end justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b-[3px] border-[#4c2d8a] pb-3">
           <div className="min-w-0">
-            <h1 className="font-pixel text-lg font-bold text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">
+            <h1 className="font-pixel text-base font-bold leading-normal text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">
               {t.levelSelectTitle}
             </h1>
-            <p className="font-body mt-1 text-xs font-semibold text-[#c4b5fd]">
+            <p className="font-body mt-1 text-xs font-semibold leading-normal text-[#c4b5fd]">
               {t.worldsLabel} · {t.lobbyUnlockHint}
             </p>
           </div>
-          <span className="font-pixel shrink-0 text-sm font-bold tabular-nums text-[#ff2e54] sm:text-base">
+          <span className="font-pixel shrink-0 text-sm font-bold leading-normal tabular-nums text-[#ff2e54] sm:text-base">
             {profile.unlockedLevels}/{LEVELS.length}
           </span>
         </div>

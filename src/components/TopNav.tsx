@@ -21,8 +21,8 @@ export const TopNav: React.FC<TopNavProps> = ({ screen, t, onNavigate }) => {
     <header
       className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[3px] border-[#4c2d8a] bg-[#14082b]/95 backdrop-blur-sm sm:gap-x-6"
       style={{
-        paddingTop: 'max(8px, env(safe-area-inset-top))',
-        paddingBottom: '8px',
+        paddingTop: 'max(10px, env(safe-area-inset-top))',
+        paddingBottom: '10px',
         paddingLeft: 'max(12px, env(safe-area-inset-left))',
         paddingRight: 'max(12px, env(safe-area-inset-right))',
       }}

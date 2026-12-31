@@ -10,6 +10,7 @@ import {
 import type { InAppProduct } from '../billing/playBilling';
 import type { Translations } from '../i18n/translations';
 import { CharacterPreview } from './CharacterPreview';
+import { useOrientationLock } from '../utils/orientation';
 
 interface ShopLayerProps {
   profile: PlayerProfile;
@@ -32,11 +33,19 @@ export const ShopLayer: React.FC<ShopLayerProps> = ({
   onBuyCharacterCoins,
   onBuyProduct,
 }) => {
+  useOrientationLock('portrait');
   return (
     <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
       <TopNav screen="SHOP" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 overflow-y-auto px-4 pt-5 pb-20 sm:gap-6 sm:px-8 sm:py-8 md:pb-8">
+      <main
+        className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5 overflow-y-auto pt-4 sm:gap-6 sm:py-8 md:pb-8"
+        style={{
+          paddingLeft: 'max(14px, env(safe-area-inset-left))',
+          paddingRight: 'max(14px, env(safe-area-inset-right))',
+          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+        }}
+      >
         <div className="flex flex-col justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-5 sm:flex-row sm:items-end">
           <div className="min-w-0">
             <h1 className="font-pixel text-xl font-bold text-[#39ff14] drop-shadow-[3px_3px_0_#ff2e54] sm:text-2xl">

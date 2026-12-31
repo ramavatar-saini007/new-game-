@@ -83,6 +83,7 @@ export interface Translations {
   shareWhatsApp: string;
   shareCardTag: string;
   reversedAlert: string;
+  skipLevelLabel: string;
 }
 
 export const TEXT: Translations = {
@@ -153,6 +154,7 @@ export const TEXT: Translations = {
   rotateDesc:
     'Bewafa Floor plays best sideways. Flip your phone for bigger buttons and fewer excuses.',
   rotateDismiss: 'Play anyway',
+  skipLevelLabel: 'Skip Level',
   charNames: {
     classic: 'Classic Hero',
     shadow: 'Shadow Ninja',

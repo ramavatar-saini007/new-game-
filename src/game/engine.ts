@@ -280,6 +280,20 @@ export class RageBaitEngine {
     this.loadLevel(0, 'PLAYING');
   }
 
+  skipLevel(): void {
+    if (this.customLevel) return;
+    this.levelDeaths = 0;
+    this.levelElapsedSec = 0;
+    this.clearInputs();
+    this.virtualMoveX = 0;
+    if (this.levelIndex + 1 < LEVELS.length) {
+      this.loadLevel(this.levelIndex + 1, 'PLAYING');
+    } else {
+      this.phase = 'VICTORY';
+      this.emitSnapshot();
+    }
+  }
+
   toggleMute(): void {
     retroAudio.muted = !retroAudio.muted;
     this.emitSnapshot();

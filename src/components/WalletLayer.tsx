@@ -8,6 +8,7 @@ import {
 import type { AppScreenState, PlayerProfile } from '../game/store';
 import type { Translations } from '../i18n/translations';
 import { LEVELS } from '../game/levels';
+import { useOrientationLock } from '../utils/orientation';
 
 interface WalletLayerProps {
   profile: PlayerProfile;
@@ -32,6 +33,7 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
   onBuyProduct,
   onRestorePurchases,
 }) => {
+  useOrientationLock('portrait');
   const walletProducts = products.filter(
     (p) => p.grantsCoins || p.unlocksAllLevels
   );
@@ -40,7 +42,14 @@ export const WalletLayer: React.FC<WalletLayerProps> = ({
     <div className="arcade-grid-bg flex h-full w-full flex-col overflow-hidden text-[#f4f0ff]">
       <TopNav screen="WALLET" t={t} onNavigate={onNavigate} />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-20 sm:gap-8 sm:px-8 sm:py-8 md:pb-8">
+      <main
+        className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5 overflow-y-auto pt-4 sm:gap-8 sm:py-8 md:pb-8"
+        style={{
+          paddingLeft: 'max(14px, env(safe-area-inset-left))',
+          paddingRight: 'max(14px, env(safe-area-inset-right))',
+          paddingBottom: 'calc(5.25rem + env(safe-area-inset-bottom))',
+        }}
+      >
         {/* Balance Header */}
         <div className="flex flex-col justify-between gap-4 border-b-[3px] border-[#4c2d8a] pb-6 sm:flex-row sm:items-end">
           <div className="min-w-0 space-y-1.5">
