@@ -65,6 +65,7 @@ interface VictoryStats {
 
 export default function App() {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const playMainRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<RageBaitEngine | null>(null);
   const pendingLevelRef = useRef(0);
@@ -84,6 +85,7 @@ export default function App() {
     taunt: pickClearTaunt(0, 0),
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null);
 
   const [products, setProducts] = useState<InAppProduct[]>(() =>
     playBilling.queryProductDetails()
@@ -335,6 +337,94 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Recalculate viewport height, canvas fit, and render on resize, orientationchange, and visualViewport changes
+  useEffect(() => {
+    const recalcLayout = () => {
+      const vv = window.visualViewport;
+      const vpH = Math.round(vv?.height ?? window.innerHeight);
+      if (rootRef.current) {
+        rootRef.current.style.setProperty('--vp-h', `${vpH}px`);
+      }
+
+      const mainEl = playMainRef.current;
+      if (screen === 'PLAYING' && mainEl) {
+        const cs = window.getComputedStyle(mainEl);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const availW = Math.max(0, mainEl.clientWidth - padX);
+        const availH = Math.max(0, mainEl.clientHeight - padY);
+        const borderAllowance = 6; // 3px border on each side
+        const maxW = Math.max(120, availW - borderAllowance);
+        const maxH = Math.max(72, availH - borderAllowance);
+        const ratio = 5 / 3;
+        let width = maxW;
+        let height = width / ratio;
+        if (height > maxH) {
+          height = maxH;
+          width = height * ratio;
+        }
+        setCanvasSize({
+          width: Math.floor(width),
+          height: Math.floor(height),
+        });
+      }
+      engineRef.current?.handleResize();
+    };
+
+    const onOrientationChange = () => {
+      recalcLayout();
+      window.requestAnimationFrame(recalcLayout);
+      window.setTimeout(recalcLayout, 150);
+    };
+
+    recalcLayout();
+    const ro =
+      typeof ResizeObserver !== 'undefined' && playMainRef.current
+        ? new ResizeObserver(recalcLayout)
+        : null;
+    if (ro && playMainRef.current) {
+      ro.observe(playMainRef.current);
+    }
+
+    window.addEventListener('resize', recalcLayout);
+    window.addEventListener('orientationchange', onOrientationChange);
+    window.visualViewport?.addEventListener('resize', recalcLayout);
+    window.visualViewport?.addEventListener('scroll', recalcLayout);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', recalcLayout);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      window.visualViewport?.removeEventListener('resize', recalcLayout);
+      window.visualViewport?.removeEventListener('scroll', recalcLayout);
+    };
+  }, [screen, isFullscreen]);
+
+  const requestLandscapeFullscreen = async () => {
+    try {
+      const rootEl = rootRef.current as
+        | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+        | null;
+      if (!document.fullscreenElement) {
+        if (rootEl?.requestFullscreen) {
+          await rootEl.requestFullscreen();
+        } else if (rootEl?.webkitRequestFullscreen) {
+          await rootEl.webkitRequestFullscreen();
+        }
+      }
+    } catch {
+      // ignore if fullscreen is unsupported or blocked
+    }
+    try {
+      const orient = window.screen.orientation as unknown as {
+        lock?: (o: string) => Promise<void>;
+      };
+      await orient?.lock?.('landscape');
+    } catch {
+      // RotatePrompt handles fallback when orientation lock is unsupported
+    }
+  };
+
   const todayKey = getTodayDateKey();
   const dailyAvailable = profile.dailyPlayedDate !== todayKey;
   const dailyWon = profile.dailyWonDate === todayKey;
@@ -343,6 +433,7 @@ export default function App() {
     pendingDailyRef.current = null;
     pendingLevelRef.current = Math.max(0, Math.min(LEVELS.length - 1, index));
     setLevelClearInfo(null);
+    void requestLandscapeFullscreen();
     setScreen('PLAYING');
   };
 
@@ -358,6 +449,7 @@ export default function App() {
       dailyPlayedDate: todayKey,
     }));
     setLevelClearInfo(null);
+    void requestLandscapeFullscreen();
     setScreen('PLAYING');
   };
 
@@ -379,15 +471,7 @@ export default function App() {
 
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
-      try {
-        await rootRef.current?.requestFullscreen?.();
-        const orient = window.screen.orientation as unknown as {
-          lock?: (o: string) => Promise<void>;
-        };
-        await orient?.lock?.('landscape');
-      } catch {
-        // ignore if unsupported or blocked
-      }
+      await requestLandscapeFullscreen();
     } else {
       document.exitFullscreen?.().catch(() => {});
     }
@@ -510,7 +594,8 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0e061e] text-[#f4f0ff]"
+      style={{ height: 'var(--vp-h, 100dvh)' }}
+      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#0e061e] text-[#f4f0ff]"
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {screen === 'LOBBY' && (
@@ -581,50 +666,51 @@ export default function App() {
 
         {screen === 'PLAYING' && (
           <div className="game-lock relative flex h-full w-full flex-col overflow-hidden bg-[#0e061e]">
-            {/* Minimal Chunky Pixel Gameplay HUD */}
-            <div
-              className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2"
+            {/* Compact In-Flow Pixel Gameplay HUD (never overlaps game area or clips at top) */}
+            <header
+              className="z-20 flex w-full shrink-0 items-center justify-between gap-2 bg-[#0e061e]"
               style={{
-                paddingTop: 'max(10px, env(safe-area-inset-top))',
-                paddingLeft: 'max(12px, env(safe-area-inset-left))',
-                paddingRight: 'max(12px, env(safe-area-inset-right))',
+                paddingTop: 'max(4px, env(safe-area-inset-top))',
+                paddingBottom: '4px',
+                paddingLeft: 'max(8px, env(safe-area-inset-left))',
+                paddingRight: 'max(8px, env(safe-area-inset-right))',
               }}
             >
-              <div className="pointer-events-auto flex items-center gap-2 rounded-xl border-[3px] border-[#4c2d8a] bg-[#14082b]/90 px-2.5 py-1.5 backdrop-blur-xs">
+              <div className="flex min-w-0 shrink items-center gap-1.5 rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 px-2 py-1 leading-normal sm:gap-2 sm:rounded-xl sm:border-[3px] sm:px-2.5">
                 <button
                   onClick={handleExitToLobby}
-                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
+                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-[#39ff14]"
                   aria-label="Home"
                 >
-                  <Home className="h-4 w-4" />
+                  <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <span
                   style={{ color: snap?.isDaily ? '#ffe600' : activeWorldAccent }}
-                  className="font-pixel text-[10px] font-bold whitespace-nowrap sm:text-xs"
+                  className="font-pixel truncate text-[10px] font-bold leading-normal whitespace-nowrap sm:text-xs"
                 >
                   {snap?.isDaily ? 'DAILY' : `L${(snap?.levelIndex ?? 0) + 1}`}
                 </span>
                 {snap?.controlsReversed && (
-                  <span className="rounded bg-[#ff2e54] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                  <span className="shrink-0 rounded bg-[#ff2e54] px-1 py-0.5 font-mono text-[10px] font-bold leading-none text-white">
                     ⇄
                   </span>
                 )}
-                <span className="text-[#7c4dff]" aria-hidden="true">
+                <span className="shrink-0 text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                <span className="font-mono flex items-center gap-1 text-xs font-bold tabular-nums text-[#ff2e54] whitespace-nowrap">
-                  <Skull className="h-3.5 w-3.5" />
+                <span className="font-mono flex shrink-0 items-center gap-1 text-[11px] font-bold leading-normal tabular-nums text-[#ff2e54] whitespace-nowrap sm:text-xs">
+                  <Skull className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span>{snap?.levelDeaths ?? 0}</span>
                 </span>
-                <span className="text-[#7c4dff]" aria-hidden="true">
+                <span className="shrink-0 text-[#7c4dff]" aria-hidden="true">
                   ·
                 </span>
-                <span className="font-mono text-xs font-bold tabular-nums text-[#f4f0ff] whitespace-nowrap">
+                <span className="font-mono shrink-0 text-[11px] font-bold leading-normal tabular-nums text-[#f4f0ff] whitespace-nowrap sm:text-xs">
                   {formatTime(snap?.levelElapsedSec ?? 0)}
                 </span>
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-1 rounded-xl border-[3px] border-[#4c2d8a] bg-[#14082b]/90 px-1.5 py-1.5 backdrop-blur-xs">
+              <div className="flex shrink-0 items-center gap-0.5 rounded-lg border-2 border-[#4c2d8a] bg-[#14082b]/95 px-1.5 py-1 leading-normal sm:gap-1 sm:rounded-xl sm:border-[3px]">
                 {(snap?.levelDeaths ?? 0) >= 3 &&
                   (snap?.phase === 'PLAYING' || snap?.phase === 'DEAD') && (
                     <a
@@ -634,51 +720,64 @@ export default function App() {
                       onClick={() => retroAudio.click()}
                       aria-label={t.shareWhatsApp}
                       title={t.shareWhatsApp}
-                      className="mr-1 flex items-center gap-1 rounded-lg border-2 border-[#25d366] bg-[#123d23] px-2 py-1 text-[10px] font-bold text-[#8cffb4] whitespace-nowrap transition hover:bg-[#1a5631]"
+                      className="mr-0.5 flex shrink-0 items-center gap-1 rounded-md border-2 border-[#25d366] bg-[#123d23] px-1.5 py-1 text-[10px] font-bold leading-none text-[#8cffb4] whitespace-nowrap transition hover:bg-[#1a5631]"
                     >
-                      <Share2 className="h-3.5 w-3.5" />
+                      <Share2 className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     </a>
                   )}
                 <button
                   onClick={() => engineRef.current?.toggleMute()}
-                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Toggle Sound"
                 >
                   {snap?.muted ? (
-                    <VolumeX className="h-4 w-4 text-[#ff2e54]" />
+                    <VolumeX className="h-3.5 w-3.5 text-[#ff2e54] sm:h-4 sm:w-4" />
                   ) : (
-                    <Volume2 className="h-4 w-4 text-[#39ff14]" />
+                    <Volume2 className="h-3.5 w-3.5 text-[#39ff14] sm:h-4 sm:w-4" />
                   )}
                 </button>
                 <button
                   onClick={() => engineRef.current?.restartLevel()}
-                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Restart"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   onClick={toggleFullscreen}
-                  className="rounded-lg p-1.5 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
+                  className="shrink-0 rounded-md p-1 text-[#d8b4fe] transition hover:bg-[#2b1557] hover:text-white"
                   aria-label="Fullscreen"
                 >
                   {isFullscreen ? (
-                    <Minimize2 className="h-4 w-4" />
+                    <Minimize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   ) : (
-                    <Maximize2 className="h-4 w-4" />
+                    <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   )}
                 </button>
               </div>
-            </div>
+            </header>
 
-            {/* Auto-Scaling Fullscreen Pixel Canvas */}
-            <main className="game-lock flex h-full w-full items-center justify-center overflow-hidden bg-[#0e061e] p-1 sm:p-2">
+            {/* Auto-Scaling Pixel Canvas Fitted Strictly Below Header */}
+            <main
+              ref={playMainRef}
+              className="game-lock flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-[#0e061e]"
+              style={{
+                paddingLeft: 'max(4px, env(safe-area-inset-left))',
+                paddingRight: 'max(4px, env(safe-area-inset-right))',
+                paddingTop: '2px',
+                paddingBottom: 'max(4px, env(safe-area-inset-bottom))',
+              }}
+            >
               <canvas
                 ref={canvasRef}
                 width={640}
                 height={384}
-                style={{ borderColor: activeWorldAccent }}
-                className="pixelated block aspect-[5/3] h-auto max-h-full w-[min(100vw,calc(100dvh*5/3))] max-w-full rounded-md border-[3px] bg-[#140829] shadow-[0_0_40px_-10px_rgba(57,255,20,0.3)]"
+                style={{
+                  borderColor: activeWorldAccent,
+                  width: canvasSize ? `${canvasSize.width}px` : undefined,
+                  height: canvasSize ? `${canvasSize.height}px` : undefined,
+                }}
+                className="pixelated block aspect-[5/3] max-h-full max-w-full rounded-md border-[3px] bg-[#140829] shadow-[0_0_40px_-10px_rgba(57,255,20,0.3)]"
               />
             </main>
 
@@ -807,8 +906,12 @@ export default function App() {
       {/* Chunky Mobile Bottom Navigation Bar */}
       {showMobileBottomNav && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid h-16 shrink-0 grid-cols-5 border-t-[3px] border-[#4c2d8a] bg-[#14082b]/95 text-[10px] font-bold backdrop-blur-sm md:hidden"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          className="fixed inset-x-0 bottom-0 z-30 grid min-h-14 shrink-0 grid-cols-5 border-t-[3px] border-[#4c2d8a] bg-[#14082b]/95 pt-1.5 text-[10px] font-bold leading-normal backdrop-blur-sm md:hidden"
+          style={{
+            paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
+            paddingLeft: 'env(safe-area-inset-left)',
+            paddingRight: 'env(safe-area-inset-right)',
+          }}
         >
           <MobileTab
             active={screen === 'LOBBY'}

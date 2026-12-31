@@ -42,16 +42,21 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
     onJumpRelease();
   };
 
+  const btnSizeStyle: React.CSSProperties = {
+    width: 'clamp(48px, 13.5dvh, 72px)',
+    height: 'clamp(48px, 13.5dvh, 72px)',
+  };
+
   return (
     <div
       className="game-lock pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between"
       style={{
-        paddingLeft: 'max(14px, env(safe-area-inset-left))',
-        paddingRight: 'max(14px, env(safe-area-inset-right))',
-        paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(6px, env(safe-area-inset-left))',
+        paddingRight: 'max(6px, env(safe-area-inset-right))',
+        paddingBottom: 'max(6px, env(safe-area-inset-bottom))',
       }}
     >
-      {/* Left Side: Chunky Sliding Left/Right Pixel Pad */}
+      {/* Left Corner: Semi-Transparent Responsive Left/Right Pad */}
       <div
         ref={padRef}
         onPointerDown={(e) => {
@@ -71,33 +76,36 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
           if (movePointerIdRef.current === e.pointerId) resetMove();
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className="game-lock pointer-events-auto grid h-[74px] w-[164px] grid-cols-2 gap-2.5 sm:h-[82px] sm:w-[180px]"
+        className="game-lock pointer-events-auto flex items-center gap-1"
         aria-label="Movement Controls"
       >
         <div
-          className={`flex h-full items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 ${
+          style={btnSizeStyle}
+          className={`flex items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
             dir === -1
-              ? 'scale-95 border-white bg-[#39ff14] text-[#0b0417] shadow-[0_0_24px_rgba(57,255,20,0.85)]'
-              : 'border-[#7c4dff] bg-[#1a0c38]/80 text-[#f4f0ff]'
+              ? 'scale-95 border-white/90 bg-[#39ff14]/75 text-[#0b0417] shadow-[0_0_16px_rgba(57,255,20,0.65)]'
+              : 'border-[#7c4dff]/70 bg-[#1a0c38]/45 text-[#f4f0ff]/85'
           }`}
         >
-          <ChevronLeft className="h-9 w-9 sm:h-10 sm:w-10" strokeWidth={3} />
+          <ChevronLeft className="h-[52%] w-[52%]" strokeWidth={3} />
         </div>
         <div
-          className={`flex h-full items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 ${
+          style={btnSizeStyle}
+          className={`flex items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
             dir === 1
-              ? 'scale-95 border-white bg-[#39ff14] text-[#0b0417] shadow-[0_0_24px_rgba(57,255,20,0.85)]'
-              : 'border-[#7c4dff] bg-[#1a0c38]/80 text-[#f4f0ff]'
+              ? 'scale-95 border-white/90 bg-[#39ff14]/75 text-[#0b0417] shadow-[0_0_16px_rgba(57,255,20,0.65)]'
+              : 'border-[#7c4dff]/70 bg-[#1a0c38]/45 text-[#f4f0ff]/85'
           }`}
         >
-          <ChevronRight className="h-9 w-9 sm:h-10 sm:w-10" strokeWidth={3} />
+          <ChevronRight className="h-[52%] w-[52%]" strokeWidth={3} />
         </div>
       </div>
 
-      {/* Right Side: Big Crimson Red / Neon Jump Button */}
+      {/* Right Corner: Semi-Transparent Responsive Jump Button */}
       <button
         type="button"
         data-game-control="jump"
+        style={btnSizeStyle}
         onPointerDown={(e) => {
           e.preventDefault();
           jumpPointerIdRef.current = e.pointerId;
@@ -112,15 +120,15 @@ export const VirtualControls: React.FC<VirtualControlsProps> = ({
           if (jumpPointerIdRef.current === e.pointerId) releaseJump();
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className={`game-lock pointer-events-auto flex h-[86px] w-[86px] flex-col items-center justify-center rounded-xl border-[3px] backdrop-blur-xs transition-transform duration-75 sm:h-[94px] sm:w-[94px] ${
+        className={`game-lock pointer-events-auto flex flex-col items-center justify-center rounded-xl border-2 backdrop-blur-[2px] transition-transform duration-75 sm:border-[3px] ${
           jumping
-            ? 'scale-92 border-white bg-[#ff2e54] text-white shadow-[0_0_28px_rgba(255,46,84,0.95)]'
-            : 'border-[#ffc2ce] bg-[#ff2e54]/90 text-white shadow-[0_5px_0_#881337,0_10px_24px_-6px_rgba(255,46,84,0.7)]'
+            ? 'scale-92 border-white/95 bg-[#ff2e54]/85 text-white shadow-[0_0_18px_rgba(255,46,84,0.75)]'
+            : 'border-[#ffc2ce]/75 bg-[#ff2e54]/45 text-white/90'
         }`}
         aria-label="Jump Button"
       >
-        <ArrowUp className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={3} />
-        <span className="font-pixel mt-0.5 text-[9px] font-bold">{jumpLabel}</span>
+        <ArrowUp className="h-[46%] w-[46%]" strokeWidth={3} />
+        <span className="font-pixel text-[8px] font-bold leading-none">{jumpLabel}</span>
       </button>
     </div>
   );

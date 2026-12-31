@@ -184,6 +184,18 @@ export class RageBaitEngine {
     this.render();
   }
 
+  handleResize(): void {
+    if (!this.canvas) return;
+    if (this.canvas.width !== LOGICAL_W || this.canvas.height !== LOGICAL_H) {
+      this.canvas.width = LOGICAL_W;
+      this.canvas.height = LOGICAL_H;
+    }
+    if (this.ctx) {
+      this.ctx.imageSmoothingEnabled = false;
+    }
+    this.render();
+  }
+
   startLoop(): void {
     if (this.rafId !== null) return;
     this.lastTs = performance.now();

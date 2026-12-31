@@ -18,24 +18,32 @@ const NAV_ITEMS: Array<{ key: AppScreenState; labelKey: keyof Translations }> = 
 
 export const TopNav: React.FC<TopNavProps> = ({ screen, t, onNavigate }) => {
   return (
-    <header className="flex h-15 shrink-0 items-center justify-between gap-4 border-b-[3px] border-[#4c2d8a] bg-[#14082b]/95 px-4 backdrop-blur-sm sm:gap-8 sm:px-6">
+    <header
+      className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-[3px] border-[#4c2d8a] bg-[#14082b]/95 backdrop-blur-sm sm:gap-x-6"
+      style={{
+        paddingTop: 'max(8px, env(safe-area-inset-top))',
+        paddingBottom: '8px',
+        paddingLeft: 'max(12px, env(safe-area-inset-left))',
+        paddingRight: 'max(12px, env(safe-area-inset-right))',
+      }}
+    >
       <button
         onClick={() => onNavigate('LOBBY')}
-        className="font-pixel shrink-0 whitespace-nowrap text-xs font-bold tracking-tight text-[#39ff14] drop-shadow-[2px_2px_0_#ff2e54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39ff14] sm:text-sm"
+        className="font-pixel min-w-0 shrink py-0.5 text-left text-[11px] font-bold leading-normal tracking-tight text-[#39ff14] drop-shadow-[2px_2px_0_#ff2e54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39ff14] sm:text-sm"
       >
         {t.brand}
       </button>
 
-      <nav className="hidden items-center gap-6 text-xs font-bold text-[#c4b5fd] md:flex">
+      <nav className="hidden min-w-0 items-center gap-4 text-xs font-bold leading-normal text-[#c4b5fd] md:flex lg:gap-6">
         {NAV_ITEMS.map((item) => {
           const active = screen === item.key;
           return (
             <button
               key={item.key}
               onClick={() => onNavigate(item.key)}
-              className={`font-body shrink-0 whitespace-nowrap transition-colors ${
+              className={`font-body shrink-0 whitespace-nowrap py-1 leading-normal transition-colors ${
                 active
-                  ? 'text-[#39ff14] underline decoration-[#ff2e54] decoration-[3px] underline-offset-8'
+                  ? 'text-[#39ff14] underline decoration-[#ff2e54] decoration-[3px] underline-offset-4'
                   : 'hover:text-white'
               }`}
             >
